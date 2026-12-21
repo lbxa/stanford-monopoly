@@ -1,0 +1,16 @@
+{
+  "hooks": {
+    "Stop": [
+      {
+        "hooks": [
+          {
+            "type": "command",
+            "command": "bun run --silent codex:stop",
+            "statusMessage": "Checking course rules, build and tests",
+            "timeout": 30
+          }
+        ]
+      }
+    ]
+  }
+}
