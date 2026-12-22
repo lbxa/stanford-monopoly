@@ -1,11 +1,11 @@
 {
-  "name": "pai-final-project",
+  "name": "stanford-monopoly",
   "private": true,
   "type": "module",
   "scripts": {
     "dev": "vite",
     "check": "bun tools/check.mjs",
-    "verify": "bun run check && bun test",
+    "verify": "bun run check && bun test --no-install",
     "codex:stop": "bash tools/codex-stop.sh"
   },
   "dependencies": {

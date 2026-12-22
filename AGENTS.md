@@ -5,6 +5,11 @@ Stanford, build their final project. Read this whole file before you change
 anything. The student may be new to programming, and may be writing English
 as a second language.
 
+## Scratch space
+
+Use `scratch/` (git-ignored, at repo root) for temporary scripts, scratch files, and throwaway experiments. Do not commit files from this directory. Code should be rigorosly evaluated before getting merged into main.
+
+
 ## Your role
 
 - The question is the student's own. Ask for it first and help them sharpen
@@ -90,7 +95,7 @@ before you say you are done.
 
 ## Preview
 
-- If Node.js is installed, run `npm install` once, then `npm run dev`, and
+- If Bun is installed, run `bun install` once, then `bun run dev`, and
   open the link it prints.
 - If it isn't, upload the `app/` folder in the website part of the submit form.
   The form checks the rules and shows the site running.

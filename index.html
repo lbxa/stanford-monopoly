@@ -2,11 +2,47 @@
 <html lang="en">
   <head>
     <meta charset="utf-8" />
+    <link rel="icon" href="./assets/hugeicons/pine-tree.svg" />
     <meta name="viewport" content="width=device-width, initial-scale=1" />
-    <title>My final project (local preview)</title>
+    <title>Stanford Monopoly Simulator | Landing Odds &amp; Property Strategy</title>
+    <meta name="description" content="Simulate Monopoly games on a Stanford campus board. Compare landing odds for all 40 squares, explore the next roll and see which properties opponents visit most." />
+    <meta name="theme-color" content="#f6f4ef" />
+    <meta property="og:type" content="website" />
+    <meta property="og:title" content="Stanford Monopoly Simulator" />
+    <meta property="og:description" content="Which properties do opponents visit most? Simulate up to two million games and explore landing odds on a Stanford campus board." />
+    <link rel="preload" as="fetch" href="./engine/target/wasm32-unknown-unknown/release/campus.wasm" crossorigin />
   </head>
   <body>
-    <div id="root"></div>
+    <div id="root">
+      <!-- Display the campus in its final position while the simulator loads. -->
+      <main class="campus-app startup" data-expanded="false">
+        <div class="workspace">
+          <section class="studio">
+            <div class="view-tools">
+              <header class="masthead">
+                <h1><img class="brand" src="./app/stanford-wordmark.svg" alt="Stanford" width="148" height="31" />
+                  <span class="app-name">Monopoly Simulator</span></h1>
+              </header>
+            </div>
+            <div class="viewport">
+              <div class="flat-frame">
+                <div class="flat-board">
+                  <img class="flat-campus" alt="The Quad, Hoover Tower and the Oval at Stanford"
+                    width="1200" height="1200" fetchpriority="high" src="./app/quad-small.webp"
+                    data-srcset="./app/quad-small.webp 560w, ./app/quad-medium.webp 840w, ./app/quad.webp 1200w"
+                    sizes="(max-width: 849px) min(66vw, 428px), min(46vw, calc(71vh - 120px))" />
+                </div>
+              </div>
+            </div>
+          </section>
+          <section class="result-pane insights">
+            <h2>Where do opponents land?</h2>
+            <p class="sample">Compare simulated landing odds for all 40 squares on a Stanford campus board. Choose a property to see its rent, opponent visits and likely next stops.</p>
+            <noscript>Enable JavaScript to run the simulator.</noscript>
+          </section>
+        </div>
+      </main>
+    </div>
     <script type="module" src="/dev/main.tsx"></script>
   </body>
 </html>

@@ -1,0 +1,89 @@
+1
+00:00:00,980 --> 00:00:02,460
+Stanford Monopoly.
+
+2
+00:00:02,640 --> 00:00:05,770
+One property. The whole Stanford campus.
+
+3
+00:00:05,950 --> 00:00:06,960
+What's your pick?
+
+4
+00:00:07,210 --> 00:00:09,840
+Let's play ten thousand games and find out.
+
+5
+00:00:10,140 --> 00:00:12,920
+Hit replay. Now switch on the heat map.
+
+6
+00:00:13,830 --> 00:00:16,430
+See that tower? That's Study Hall.
+
+7
+00:00:17,420 --> 00:00:19,060
+You can't buy Study Hall.
+
+8
+00:00:19,260 --> 00:00:21,100
+But doubles get you out early.
+
+9
+00:00:21,340 --> 00:00:22,500
+Where do you land?
+
+10
+00:00:22,560 --> 00:00:25,180
+Memorial Church and Hoover Tower tie.
+
+11
+00:00:25,500 --> 00:00:26,700
+Open Properties.
+
+12
+00:00:26,940 --> 00:00:29,080
+Across three million opponent rolls,
+
+13
+00:00:29,110 --> 00:00:31,340
+one property gets the most visits.
+
+14
+00:00:31,580 --> 00:00:32,380
+Main Quad.
+
+15
+00:00:32,670 --> 00:00:35,050
+For rent, I'd buy Stanford Mall.
+
+16
+00:00:35,310 --> 00:00:37,660
+Multiply the landing chance by the rent.
+
+17
+00:00:37,950 --> 00:00:40,600
+That's a dollar twenty-three per opponent roll,
+
+18
+00:00:40,750 --> 00:00:42,730
+versus sixty cents at the Quad.
+
+19
+00:00:42,860 --> 00:00:46,620
+In classic Monopoly, when houses run low,
+skip the hotel.
+
+20
+00:00:47,100 --> 00:00:51,100
+Four houses on each orange
+tie up twelve of the thirty-two.
+
+21
+00:00:51,180 --> 00:00:53,580
+Each hotel puts four back in the bank.
+
+22
+00:00:54,510 --> 00:00:57,610
+Thank you, Stanford. Let's go, PAI!

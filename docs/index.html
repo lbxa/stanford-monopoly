@@ -1,0 +1,55 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <link rel="canonical" href="https://lbxa.github.io/stanford-monopoly/">
+    <meta property="og:url" content="https://lbxa.github.io/stanford-monopoly/">
+    <meta property="og:image" content="https://lbxa.github.io/stanford-monopoly/stanford.webp">
+    <meta property="og:image:alt" content="Stanford Monopoly board. What should you buy? Four million simulated rolls.">
+    <meta name="twitter:card" content="summary_large_image">
+
+    <meta charset="utf-8" />
+    <link rel="icon" href="./assets/pine-tree-CLi0y8Rn.svg" />
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <title>Stanford Monopoly Simulator | Landing Odds &amp; Property Strategy</title>
+    <meta name="description" content="Simulate Monopoly games on a Stanford campus board. Compare landing odds for all 40 squares, explore the next roll and see which properties opponents visit most." />
+    <meta name="theme-color" content="#f6f4ef" />
+    <meta property="og:type" content="website" />
+    <meta property="og:title" content="Stanford Monopoly Simulator" />
+    <meta property="og:description" content="Which properties do opponents visit most? Simulate up to two million games and explore landing odds on a Stanford campus board." />
+    <link rel="preload" as="fetch" href="./assets/campus-CnjBr3kG.wasm" crossorigin />
+    <script type="module" crossorigin src="./assets/index-DBk2IOrX.js"></script>
+    <link rel="stylesheet" crossorigin href="./assets/index-u5N1BbgE.css">
+  </head>
+  <body>
+    <div id="root">
+      <!-- Display the campus in its final position while the simulator loads. -->
+      <main class="campus-app startup" data-expanded="false">
+        <div class="workspace">
+          <section class="studio">
+            <div class="view-tools">
+              <header class="masthead">
+                <h1><img class="brand" src="./assets/stanford-wordmark-DM9PwMW2.svg" alt="Stanford" width="148" height="31" />
+                  <span class="app-name">Monopoly Simulator</span></h1>
+              </header>
+            </div>
+            <div class="viewport">
+              <div class="flat-frame">
+                <div class="flat-board">
+                  <img class="flat-campus" alt="The Quad, Hoover Tower and the Oval at Stanford"
+                    width="1200" height="1200" fetchpriority="high" src="./assets/quad-small-BbRMJo8f.webp"
+                    srcset="./assets/quad-small-BbRMJo8f.webp 560w, ./assets/quad-medium-Ccfeqsxo.webp 840w, ./assets/quad-BMIHKyUq.webp 1200w"
+                    sizes="(max-width: 849px) min(66vw, 428px), min(46vw, calc(71vh - 120px))" />
+                </div>
+              </div>
+            </div>
+          </section>
+          <section class="result-pane insights">
+            <h2>Where do opponents land?</h2>
+            <p class="sample">Compare simulated landing odds for all 40 squares on a Stanford campus board. Choose a property to see its rent, opponent visits and likely next stops.</p>
+            <noscript>Enable JavaScript to run the simulator.</noscript>
+          </section>
+        </div>
+      </main>
+    </div>
+  </body>
+</html>

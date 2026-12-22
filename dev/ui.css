@@ -1,0 +1,131 @@
+/* Portal content inherits the same Stanford color roles as the board controls. */
+body {
+  --background: #fff;
+  --foreground: #212321;
+  --muted-foreground: #636760;
+  --primary: #9b1827;
+  --primary-foreground: #fff;
+  --accent: #f8e9e8;
+  --accent-foreground: #801420;
+  --border: #e3e3de;
+  --ring: #2175ba;
+  --popover-shadow: 0 12px 32px #342a1a1c, 0 2px 6px #342a1a12, 0 0 0 1px #342a1a14;
+}
+main.campus-app { isolation: isolate; }
+.startup .flat-board { background: #fffaf0; outline: 1px solid #72604d; }
+.startup .masthead { padding-right: 14px; }
+.startup noscript { margin-top: 1em; }
+.campus-app button.game-count { white-space: nowrap; justify-content: flex-start; }
+.campus-app button.game-count:is(:hover,[data-state=open]) { background: var(--muted); }
+[data-slot=select-icon] { display: contents; }
+[data-slot=select-trigger][data-state=closed] [data-hugeicon=arrow-up-01],
+[data-slot=select-trigger][data-state=open] [data-hugeicon=arrow-down-01] { display: none; }
+[data-slot=select-content], [data-slot=tooltip-content] {
+  font: 400 16px/1.35 -apple-system,BlinkMacSystemFont,"Helvetica Neue",Arial,sans-serif;
+  box-sizing: border-box;
+  box-shadow: var(--popover-shadow);
+}
+[data-slot=select-content] {
+  background: var(--background);
+  color: var(--foreground);
+  min-width: max(182px, var(--radix-select-trigger-width));
+  max-height: var(--radix-select-content-available-height);
+  border-radius: 14px;
+  padding: 5px;
+  overflow: hidden;
+  transform-origin: var(--radix-select-content-transform-origin);
+}
+[data-slot=select-item] {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  padding: 0 10px;
+  min-height: 44px;
+  border-radius: 9px;
+  cursor: pointer;
+  user-select: none;
+  letter-spacing: -.02em;
+  font-variant-numeric: tabular-nums;
+}
+[data-slot=select-item][data-state=checked] { color: var(--primary); font-weight: 600; }
+[data-slot=select-item][data-highlighted] { background: var(--accent); color: var(--accent-foreground); outline: none; }
+[data-slot=select-content] svg { display: block; width: 20px; height: 20px; }
+[data-slot=select-scroll] { display: grid; place-items: center; padding: 4px; }
+[data-slot=tooltip-content] {
+  background: var(--foreground);
+  color: var(--background);
+  max-width: min(270px, 90vw);
+  border-radius: 9px;
+  padding: 7px 11px;
+  text-align: center;
+}
+[data-slot=tooltip-content] svg { fill: var(--foreground); }
+
+[data-slot=dialog-overlay] { position: fixed; inset: 0; background: #22241e55; backdrop-filter: blur(4px); }
+.campus-app.ui-dialog {
+  position: fixed;
+  top: 50%;
+  left: 50%;
+  translate: -50% -50%;
+  width: min(510px,94vw);
+  min-height: 0;
+  max-height: min(90dvh,810px);
+  overflow: auto;
+  overscroll-behavior: contain;
+  border-radius: 20px;
+  box-shadow: 0 20px 80px #1011092e;
+}
+.ui-dialog .dialog-close { position: absolute; top: 17px; right: 15px; }
+.ui-dialog [data-slot=dialog-header] { padding-right: 32px; }
+.ui-dialog :is([data-slot=alert-dialog-header],[data-slot=alert-dialog-header] > div) { display: grid; gap: 12px; }
+.ui-dialog [data-slot=alert-dialog-footer] { display: flex; gap: 10px; justify-content: flex-end; }
+.ui-dialog [data-slot=field-group] { display: grid; gap: 18px; }
+.ui-dialog [data-slot=field-legend] { margin: 4px 0 10px; font-weight: 600; }
+.ui-dialog [data-slot=radio-group] { display: grid; gap: 8px; }
+.ui-dialog [data-slot=field] { display: grid; gap: 6px; }
+.ui-dialog [data-slot=field][data-orientation=horizontal] {
+  grid-template-columns: 20px 1fr; gap: 10px; padding: 6px 8px; margin: 0 -8px; border-radius: 10px;
+}
+.ui-dialog [data-slot=field][data-orientation=horizontal]:hover { background: var(--muted); }
+.ui-dialog [data-slot=field-label] {
+  display: block; font-weight: 550; user-select: none; -webkit-tap-highlight-color: transparent;
+}
+.ui-dialog [data-slot=field-label] b { font-weight: inherit; }
+.ui-dialog [data-slot=field-label] span { display: block; margin-top: 2px; font-weight: 400; color: var(--muted-foreground); }
+.ui-dialog [data-slot=radio-group-item] {
+  width: 19px; height: 19px; min-height: 0; padding: 0; margin-top: 2px;
+  border: 1.5px solid var(--muted-foreground); border-radius: 50%;
+}
+.ui-dialog [data-slot=radio-group-item][data-state=checked] { color: var(--primary); border-color: currentColor; }
+.ui-dialog [data-slot=radio-group-indicator] svg { display: block; width: 11px; height: 11px; fill: currentColor; }
+.ui-dialog [data-slot=input] {
+  border: 1px solid var(--border); border-radius: 10px; padding: 9px 12px; min-width: 0; width: 100%;
+  font-variant-numeric: tabular-nums;
+}
+.ui-dialog [data-slot=field][data-invalid=true] input { border-color: var(--primary); }
+.ui-dialog p[data-slot=field-error] { color: var(--primary); }
+.ui-dialog [data-slot=field-description] { color: var(--muted-foreground); }
+.simulation-bar [data-slot=progress] {
+  position: absolute; bottom: 2px; left: 16px; right: 16px; height: 3px; border-radius: 4px;
+  overflow: hidden; background: var(--muted);
+}
+[data-slot=progress-indicator] { height: 100%; background: var(--primary); }
+[data-slot=skeleton] { border-radius: 12px; padding: 12px 16px; color: var(--muted-foreground); background: var(--paper); }
+@media (max-width:560px) {
+  .ui-dialog .dialog-close { top: 16px; right: 12px; }
+  .ui-dialog .dialog-body h2 { font-size: 25px; }
+  .ui-dialog [data-slot=alert-dialog-footer] { flex-wrap: wrap; }
+}
+@media (max-width:560px) and (max-height:760px) {
+  .ui-dialog .dialog-body, .ui-dialog .dialog-body form { gap: 11px; }
+  .ui-dialog [data-slot=field-group] { gap: 12px; }
+  .ui-dialog [data-slot=radio-group] { gap: 2px; }
+}
+@media (prefers-reduced-motion:no-preference) {
+  [data-slot=select-content], [data-slot=tooltip-content], .ui-dialog { animation: appear .14s ease-out; }
+  [data-slot=spinner] { animation: spin 1s linear infinite; }
+  [data-slot=skeleton] { animation: pulse 1.4s ease-in-out infinite alternate; }
+}
+@keyframes appear { from { opacity: 0; scale: .98; } }
+@keyframes spin { to { rotate: 360deg; } }
+@keyframes pulse { to { opacity: .55; } }
