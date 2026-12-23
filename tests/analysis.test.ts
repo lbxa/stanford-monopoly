@@ -1,5 +1,5 @@
 import {expect, test} from 'bun:test';
-import {stops, rank, nextStops, exportCSV, summarize} from '../app/analysis';
+import {stops, rank, relativeRank, nextStops, exportCSV, summarize} from '../app/analysis';
 
 const counts = new Uint32Array(40);
 counts[10] = 60;
@@ -28,13 +28,21 @@ test('strategy ranks opponents separately from Player 1 and exports the table si
   const values = csv[25].split(',');
   const record = Object.fromEntries(csv[0].split(',').map((field, i) => [field, values[i]]));
   expect(record).toMatchObject({players:'2', rolls_per_game:'200', rolls_per_player:'100',
-    opponent_visits:'20', opponent_percent:'20.0000'});
+    opponent_visits:'20', opponent_percent:'20.0000', rent_ev_per_game:'400.00', rent_less_purchase:'160.00'});
 });
 
 test('equally visited properties share a rank even when the order is reversed', () => {
   const rows = summarize(data);
   expect(rank(rows,'property').slice(0,4).map(s => s.place)).toEqual([1,2,3,3]);
   expect(rank(rows,'least').slice(0,2).map(s => s.place)).toEqual([1,1]);
+});
+
+test('relative ranks are descending, share ties, and exclude undefined values', () => {
+  const peers = [null, 4, 2, 2, 1];
+  expect(relativeRank(4,peers,n => n)).toEqual({place:1,total:4});
+  expect(relativeRank(2,peers,n => n)).toEqual({place:2,total:4});
+  expect(relativeRank(1,peers,n => n)).toEqual({place:4,total:4});
+  expect(relativeRank(null,peers,n => n)).toBeNull();
 });
 
 test('each stop has a unique name, and the path has the special moves in the story', () => {
@@ -59,7 +67,7 @@ test('property rankings exclude waiting spaces and keep the denominator of all r
 });
 
 test('next-roll shares exclude rolls without successors and handle an unvisited square', () => {
-  expect(nextStops(data, 10)[0]).toMatchObject({id: 24, visits: 33, share: 33 / 50});
+  expect(nextStops(data, 10)[0]).toMatchObject({id: 24, visits: 33, share: 33 / 50, rank:{place:1,total:2}});
   expect(nextStops(data, 30)).toEqual([]);
 });
 

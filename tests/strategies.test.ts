@@ -1,5 +1,5 @@
 import {expect, test} from 'bun:test';
-import {rank, stops, summarize} from '../app/analysis';
+import {developmentScenarios, opponentRollsPerGame, ownershipScenarios, paybackRolls, rank, rankedDevelopment, rankedOwnership, relativeRank, rentPerVisit, stops, summarize} from '../app/analysis';
 import {createEngine} from '../app/simulation';
 import {releaseOdds} from './analytic';
 
@@ -54,4 +54,79 @@ test('film figures match simulated opponent visits and expected base rent', () =
     expect([mall.opponentVisits, mall.rent, mall.income.toFixed(2)]).toEqual([73594, 50, '1.23']);
     expect([quad.opponentVisits, quad.rent, quad.income.toFixed(2)]).toEqual([89288, 20, '0.60']);
   }
+});
+
+test('rent EV is the average rent collected over the selected game horizon', () => {
+  const result = createEngine(1891, 'campus', 4).run(10000);
+  const rows = summarize(result);
+  expect(rows[24].rentEV).toBeCloseTo(178.576, 12);
+  expect(rows[39].rentEV).toBeCloseTo(367.97, 12);
+  expect(rank(rows,'rent')[0].name).toBe('Stanford Mall');
+  expect(rank(rows,'net')[0].name).toBe('Lake Lagunita');
+  expect(rank(rows,'property')[0].name).toBe('Main Quad');
+  for (const square of rows) {
+    expect(square.rentEV).toBeCloseTo(square.income*opponentRollsPerGame(result.players),10);
+  }
+  const solo = createEngine(1891,'campus',1).run(100);
+  expect(summarize(solo)[24].rentEV).toBeCloseTo(solo.counts[24]*20/solo.games,12);
+  expect(summarize(solo)[12].rentEV).toBeCloseTo(4*solo.utilityDice[12]/solo.games,12);
+  expect(rows[10].rentEV).toBe(0);
+});
+
+test('complete set development includes the other deeds and buildings', () => {
+  const rows = summarize(createEngine(1891,'campus',4).run(10000));
+  const plan = developmentScenarios(rows[24],rows)!;
+  expect(plan.members.map(s => s.id)).toEqual([21,23,24]);
+  expect(plan.purchaseCost).toBe(680);
+  expect(plan.upgradeCost).toBe(450);
+  expect(plan.levels.map(s => s.cost)).toEqual([680,1130,1580,2030,2480,2930]);
+  expect(plan.levels.map(s => s.rent)).toEqual([40,100,300,750,925,1100]);
+  expect(plan.levels[0].squareEV).toBeCloseTo(2*rows[24].rentEV,12);
+  const first = plan.levels[1];
+  expect(first.groupEV).toBeCloseTo(rows[21].expectedVisits*90+rows[23].expectedVisits*90+rows[24].expectedVisits*100,10);
+  expect(first.net).toBeCloseTo(first.groupEV-first.cost,12);
+  expect(developmentScenarios(rows[5],rows)).toBeNull();
+  for (const square of rows.filter(s => s.group)) {
+    expect(square.houseRents).toHaveLength(5);
+    expect(developmentScenarios(square,rows)!.levels).toHaveLength(6);
+  }
+});
+
+test('special-property ownership changes rent using the same movement data', () => {
+  const rows = summarize(createEngine(1891,'campus',4).run(1000));
+  const shuttle = ownershipScenarios(rows[5]);
+  expect(shuttle.map(s => s.rent)).toEqual([25,50,100,200]);
+  expect(shuttle.map(s => s.cost)).toEqual([200,400,600,800]);
+  expect(shuttle[3].rentEV).toBeCloseTo(8*rows[5].rentEV,12);
+  const utility = ownershipScenarios(rows[12]);
+  expect(utility.map(s => s.rent)).toEqual([4,10]);
+  expect(utility[1].rentEV).toBeCloseTo(2.5*rows[12].rentEV,12);
+  expect(ownershipScenarios(rows[10])).toEqual([]);
+});
+
+test('property ranks agree with the lists and compare costs high to low', () => {
+  const rows = summarize(createEngine(1891,'campus',4).run(10000));
+  const properties = rows.filter(s => s.price > 0);
+  const square = rows[24];
+  expect(relativeRank(square,rows,s => s.share)).toEqual({place:2,total:40});
+  expect(relativeRank(square,properties,s => s.opponentShare)).toEqual({place:1,total:28});
+  expect(relativeRank(square,properties,s => s.rentEV)).toEqual({place:11,total:28});
+  expect(relativeRank(square,properties,s => s.rentNet)).toEqual({place:12,total:28});
+  expect(relativeRank(square,properties,s => s.price)).toEqual({place:9,total:28});
+  expect(relativeRank(square,properties,rentPerVisit)).toEqual({place:15,total:28});
+  expect(relativeRank(square,properties,paybackRolls)).toEqual({place:21,total:28});
+  expect(relativeRank(rows[39],properties,s => s.price)).toEqual({place:1,total:28});
+});
+
+test('development ranks compare the same level and count each set once', () => {
+  const rows = summarize(createEngine(1891,'campus',4).run(10000));
+  const stages = rankedDevelopment(rows[24],rows)!.levels;
+  expect(stages[3].ranks.squareEV).toEqual({place:3,total:22});
+  expect(stages[3].ranks.groupEV).toEqual({place:3,total:8});
+  expect(stages[3].ranks.addedEV).toEqual({place:2,total:8});
+  expect(stages[0].ranks.addedEV).toBeNull();
+  expect(rankedDevelopment(rows[5],rows)).toBeNull();
+  expect(rankedOwnership(rows[5],rows)[3].ranks.rentEV?.total).toBe(4);
+  expect(rankedOwnership(rows[5],rows)[3].ranks.cost).toEqual({place:1,total:4});
+  expect(rankedOwnership(rows[12],rows)[1].ranks.rentEV?.total).toBe(2);
 });

@@ -11,7 +11,7 @@ function sharingTags(site) {
     {tag:'link',attrs:{rel:'canonical',href:url.href}},
     {tag:'meta',attrs:{property:'og:url',content:url.href}},
     {tag:'meta',attrs:{property:'og:image',content:image.href}},
-    {tag:'meta',attrs:{property:'og:image:alt',content:'Stanford Monopoly board. What should you buy? Four million simulated rolls.'}},
+    {tag:'meta',attrs:{property:'og:image:alt',content:'Stanford PAI Monopoly Simulator beside a 3D campus board.'}},
     {tag:'meta',attrs:{name:'twitter:card',content:'summary_large_image'}},
   ];
 }

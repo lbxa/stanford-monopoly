@@ -38,6 +38,7 @@ try {
   const sound = button('Sound effects');
   const heat = button('Heatmap');
   const quad = page.getByRole('button',{name:/Square 24, Main Quad/});
+  const drawerHandle = page.getByRole('slider',{name:'Results drawer height'});
   const starts = () => page.evaluate(() => window.starts);
   async function checkToggle(enabled) {
     await page.locator('.sound-toggle[aria-pressed="'+enabled+'"]').waitFor();
@@ -69,6 +70,7 @@ try {
   await checkToggle(false);
   await heat.click();
   await page.getByRole('button',{name:/Square 23,/}).click();
+  await drawerHandle.press('Home');
   await page.getByRole('combobox',{name:'Number of games'}).click();
   await page.getByRole('option',{name:'100 games',exact:true}).click();
   assert.equal(await starts(),0,'Sound played before opt-in');
@@ -82,6 +84,7 @@ try {
   assert.equal(await starts(),beforeHover,'Moving across the board must stay quiet');
   await checkCue(heat);
   await checkCue(quad);
+  await drawerHandle.press('Home');
   await checkCue(button('Run simulation'));
   await button('Replay last game').click();
   await page.locator('.roll-info').waitFor();
@@ -90,7 +93,7 @@ try {
   await page.waitForFunction(before => window.starts > before,first);
   await page.waitForFunction(hasSignal);
   await checkCue(button('How it works'));
-  await page.getByRole('dialog').waitFor();
+  await page.getByRole('dialog',{name:'How it works'}).waitFor();
   const paused = await starts();
   // Watch for a whole 650 ms turn while the modal blocks Pause and Mute.
   await page.waitForTimeout(800);

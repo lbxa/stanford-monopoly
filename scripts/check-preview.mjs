@@ -34,6 +34,18 @@ const controlPositions = (includeCamera = true) => page.locator('.board-controls
     return [selector,[x,y,width,height]];
   }));
 },includeCamera);
+async function checkDockCentered() {
+  const {left,right,center,expected} = await page.locator('.board-controls').evaluate(bar => {
+    const studio = bar.closest('.studio').getBoundingClientRect();
+    const {left,right,width} = bar.getBoundingClientRect();
+    const gutter = parseFloat(getComputedStyle(bar.parentElement).left);
+    const expected = studio.width < 650 ? studio.left + studio.width/2
+      : Math.min(innerWidth/2,studio.right-gutter-width/2);
+    return {left:left-studio.left,right:studio.right-right,center:(left+right)/2,expected};
+  });
+  assert.ok(left >= 0 && right >= 0,'Controls must fit beside the results panel');
+  assert.ok(Math.abs(center-expected) < 1,'Center the bottom controls whenever space permits');
+}
 async function checkIcon(control, name) {
   const visible = control.locator('svg:visible');
   assert.equal(await visible.count(),1,name);
@@ -88,8 +100,8 @@ async function visit(width,height) {
     'Header and controls must fit inside both gutters at ' + width);
   assert.ok(header.x > 0 && header.y > 0 && header.height <= 44 && header.x + header.width < width,
     'The header should float inside the board at ' + width);
-  assert.ok(results.x > 0 && results.x + results.width < width, 'Inset results at ' + width);
   if (width >= 850) {
+    assert.ok(results.x > 0 && results.x + results.width < width, 'Inset results at ' + width);
     const canvas = await page.locator('canvas.tabletop').boundingBox();
     assert.deepEqual(canvas,{x:0,y:0,width,height},'Water should reach every edge behind the panels');
     assert.ok(header.y === expand.y && header.y === results.y && results.y + results.height < height &&
@@ -98,12 +110,16 @@ async function visit(width,height) {
     const board = await page.locator('.flat-board').boundingBox();
     assert.ok(board.y > expand.y + expand.height && results.y > board.y + board.height,
       'The board must clear the controls and results at ' + width);
+    assert.ok(results.x === 0 && results.width === width, 'The drawer should span the phone at ' + width);
+    assert.equal(await page.locator('.results-drawer').getAttribute('data-snap'),'preview');
+    assert.equal(await page.evaluate(() => document.documentElement.scrollHeight <= innerHeight),true);
   }
   assert.equal(await page.locator('.game-count').evaluateAll(buttons => buttons.every(button => {
     const text = button.firstElementChild.getBoundingClientRect();
     const arrow = button.querySelector('svg').getBoundingClientRect();
     return text.right <= arrow.left;
   })),true,'count labels should clear both arrows at ' + width);
+  await checkDockCentered();
   await capture('view-' + width);
 }
 
@@ -154,11 +170,140 @@ try {
   await phone.getByText(/Roll 2 ·/).waitFor();
   await phone.getByRole('button',{name:'Pause replay'}).tap();
   await phone.screenshot({path:'scratch/touch-replay.png'});
+  const phoneBoard = await phone.locator('.flat-board').boundingBox();
+  const drawer = phone.locator('.results-drawer');
+  const phoneControls = phone.locator('.board-controls');
+  const controlsBefore = await phoneControls.boundingBox();
+  const phonePanel = drawer.locator('.result-pane');
+  const phoneButton = name => phone.getByRole('button',{name,exact:true});
+  const checkDrawerCorners = async () => {
+    const shape = await drawer.evaluate(el => {
+      const rect = el.getBoundingClientRect();
+      const style = getComputedStyle(el);
+      return [style.borderTopLeftRadius,style.borderTopRightRadius,
+        el.contains(document.elementFromPoint(rect.left+1,rect.top+1)),
+        el.contains(document.elementFromPoint(rect.right-1,rect.top+1))];
+    });
+    assert.deepEqual(shape,['32px','32px',false,false],'The whole drawer keeps its rounded corners');
+  };
+  await checkDrawerCorners();
+  await phone.getByRole('button',{name:/Square 24, Main Quad/}).tap();
+  assert.equal(await phone.locator('.detail h3').innerText(),'Main Quad');
+  assert.equal(await drawer.locator('.drawer-header .detail-nav').count(),1);
+  assert.equal(await phonePanel.locator('.detail-nav').count(),0);
+  assert.equal(await drawer.locator('.drawer-header').getByText('Main Quad',{exact:true}).count(),0);
+  const previewPanel = await phonePanel.boundingBox();
+  const previewCash = await phonePanel.locator('.investment-action').boundingBox();
+  assert.ok(previewCash.y+previewCash.height <= previewPanel.y+previewPanel.height+1,
+    'The default card preview must contain the investment amount without dragging');
+  assert.equal(await phoneControls.isVisible(),false);
+  const banner = await phonePanel.locator('.square-cover').boundingBox();
+  assert.ok(Math.abs(banner.x) < 1 && Math.abs(banner.width - 320) < 1 && banner.height > 100,
+    'The illustrated banner fills the mobile drawer width');
+  await checkDrawerCorners();
+  assert.equal(await phonePanel.locator('.stats .ranked-stat').count(),3);
+  const compactRanks = await phonePanel.locator('.stats .ranked-stat').evaluateAll(stats => stats.map(stat => {
+    const value = stat.querySelector('.metric-value').getBoundingClientRect();
+    const rank = stat.querySelector('.metric-rank');
+    const bounds = rank.getBoundingClientRect();
+    return {text:rank.querySelector('[aria-hidden]').textContent,description:rank.querySelector('.sr-only').textContent,place:rank.dataset.rank,total:rank.dataset.peerCount,
+      fits:bounds.right <= stat.getBoundingClientRect().right+1,aligned:Math.abs(value.bottom-bounds.bottom) < 5};
+  }));
+  for (const {text,description,place,total,fits,aligned} of compactRanks) {
+    assert.equal(text,`#${place}`);
+    assert.equal(description,`Rank ${place} of ${total}`);
+    assert.ok(fits && aligned,'Each compact rank fits alongside its value');
+  }
+  const parentPreview = await drawer.boundingBox();
+  const checkDrawerStack = async child => {
+    await phone.waitForFunction(() => {
+      const parent = document.querySelector('.results-drawer[data-nested-drawer-open]');
+      const front = document.querySelector('.nested-detail-drawer[data-open]:not([data-starting-style])');
+      if (!parent || !front) return false;
+      const a = parent.getBoundingClientRect(), b = front.getBoundingClientRect();
+      return a.y < b.y-8 && a.y > b.y-24 && a.width < b.width-10;
+    });
+    assert.equal(await drawer.getAttribute('data-nested-drawer-open'),'');
+    const parentBounds = await drawer.boundingBox();
+    const childBounds = await child.boundingBox();
+    assert.ok(parentBounds.y < childBounds.y-8 && parentBounds.y > childBounds.y-24,
+      'The parent drawer should peek above the child');
+    assert.ok(parentBounds.width < childBounds.width-10,'The parent drawer should be inset');
+  };
+  await phoneButton('Square information').tap();
+  const phoneInfo = phone.getByRole('dialog',{name:'About Main Quad'});
+  await phoneInfo.waitFor();
+  await checkDrawerStack(phoneInfo);
+  assert.equal(await phoneInfo.locator('.square-info-stats .ranked-stat').count(),4);
+  await phoneInfo.getByRole('button',{name:'Close',exact:true}).tap();
+  await phoneInfo.waitFor({state:'hidden'});
+  assert.deepEqual(await drawer.boundingBox(),parentPreview);
+  await phone.getByRole('button',{name:/Investment details/}).tap();
+  const phoneInvestment = phone.getByRole('dialog',{name:'Main Quad investment'});
+  await phoneInvestment.waitFor();
+  await checkDrawerStack(phoneInvestment);
+  assert.equal(await phoneInvestment.getByRole('region',{name:'Development comparison'}).locator('tbody tr').count(),6);
+  const stickyHeader = await phoneInvestment.locator('.dialog-scroll').evaluate(scroll => {
+    scroll.scrollTop = 280;
+    return [scroll.getBoundingClientRect().top,scroll.querySelector('thead').getBoundingClientRect().top];
+  });
+  assert.ok(Math.abs(stickyHeader[0]-stickyHeader[1])<1,'The entire table header must stick flush beneath the drawer title');
+  await phoneInvestment.getByRole('button',{name:'Close',exact:true}).tap();
+  await phoneInvestment.waitFor({state:'hidden'});
+  assert.deepEqual(await drawer.boundingBox(),parentPreview);
+  assert.equal(await drawer.getAttribute('data-snap'),'preview');
+  assert.deepEqual(await phone.locator('.flat-board').boundingBox(),phoneBoard);
+  await phonePanel.evaluate(el => el.scrollTo(0,0));
+  await phoneButton('Next square').tap();
+  assert.notEqual(await phone.locator('.detail h3').innerText(),'Main Quad');
+  await phoneButton('Previous square').tap();
+  assert.equal(await phone.locator('.detail h3').innerText(),'Main Quad');
+  assert.deepEqual(await phone.locator('.flat-board').boundingBox(),phoneBoard);
+  const touch = await phone.context().newCDPSession(phone);
+  const grip = await drawer.locator('.drawer-grip').boundingBox();
+  const x = grip.x + grip.width/2;
+  const y = grip.y + grip.height/2;
+  await touch.send('Input.dispatchTouchEvent',{type:'touchStart',touchPoints:[{x,y}]});
+  for (let i=1;i<=12;i++) {
+    await touch.send('Input.dispatchTouchEvent',{type:'touchMove',touchPoints:[{x,y:y-i*26}]});
+  }
+  await touch.send('Input.dispatchTouchEvent',{type:'touchEnd',touchPoints:[]});
+  await phone.waitForFunction(() => document.querySelector('.results-drawer')?.getAttribute('data-snap') === 'expanded');
+  assert.equal(await drawer.getAttribute('data-snap'),'expanded');
+  await checkDrawerCorners();
+  await phonePanel.evaluate(el => el.scrollTo(0,300));
+  assert.ok(await phonePanel.evaluate(el => el.scrollTop > 0 && window.scrollY === 0));
+  assert.deepEqual(await phone.locator('.flat-board').boundingBox(),phoneBoard);
+  const drawerHandle = drawer.getByRole('slider',{name:'Results drawer height'});
+  await drawerHandle.press('ArrowDown');
+  await drawerHandle.press('ArrowDown');
+  assert.equal(await drawer.getAttribute('data-snap'),'collapsed');
+  await checkDrawerCorners();
+  assert.equal(await phonePanel.isVisible(),false);
+  const controlsCollapsed = await phoneControls.boundingBox();
+  const drawerCollapsed = await drawer.boundingBox();
+  assert.ok(controlsCollapsed.y > controlsBefore.y, 'Controls should follow the collapsed drawer down');
+  assert.ok(Math.abs(drawerCollapsed.y - controlsCollapsed.y - controlsCollapsed.height - 12) < 1,
+    'Controls should stay immediately above the collapsed drawer');
+  assert.deepEqual(await phone.locator('.flat-board').boundingBox(),phoneBoard);
+  await phone.getByRole('button',{name:/Square 24, Main Quad/}).tap();
+  assert.equal(await drawer.getAttribute('data-snap'),'preview');
+  assert.equal(await phoneControls.isVisible(),false);
+  await phoneButton('Rankings').tap();
+  assert.deepEqual(await phoneControls.boundingBox(),controlsBefore);
   await phone.locator('.column').nth(24).tap();
   assert.equal(await phone.locator('.detail h3').innerText(),'Main Quad');
+  await phoneButton('How it works').tap();
+  const phoneHelp = phone.getByRole('dialog',{name:'How it works'});
+  const helpClose = phoneHelp.getByRole('button',{name:'Close',exact:true});
+  const beforeHelpScroll = await helpClose.boundingBox();
+  await phoneHelp.locator('.dialog-scroll').evaluate(scroll => scroll.scrollTop = 400);
+  assert.deepEqual(await helpClose.boundingBox(),beforeHelpScroll,'Scrolling help must keep its close button visible');
+  await helpClose.tap();
+  await phoneHelp.waitFor({state:'hidden'});
   await phone.close();
 
-  const widths = [320,390,480,768,850,1024,1280,1440];
+  const widths = [320,390,480,768,850,1024,1280,1920,1440];
   for (const width of widths) {
     await visit(width, width === 1280 ? 720 : width === 1440 ? 900 : 844);
     assert.ok(!requests.some(p => /\/(?:table|bay)-?sounds[.-]/i.test(p)), 'Muted startup includes sound downloads');
@@ -195,18 +340,19 @@ try {
   await page.keyboard.press('ArrowRight');
   await button('Reset camera').click();
   const view = page.getByRole('radiogroup',{name:'Board view'});
-  const shared = await controlPositions(false);
-  const desktop = await controlPositions();
+  const initialDesktop = await controlPositions();
   await view.getByRole('radio',{name:'3D'}).press('ArrowRight');
   await view.locator('[role=radio]:focus').filter({hasText:'2D'}).waitFor();
   assert.ok(await view.locator(':focus').evaluate(el => parseFloat(getComputedStyle(el).outlineWidth) >= 2));
   assert.equal(await view.getByRole('radio',{name:'2D'}).isChecked(),true);
   await page.locator('.flat-board').waitFor();
-  assert.deepEqual(await controlPositions(false),shared,'Switching to 2D should keep shared controls in place');
+  await checkDockCentered();
   assert.equal(await page.locator('.flat-tile svg[data-hugeicon]').count(),40);
   await capture('flat-desktop');
   await page.getByText('3D',{exact:true}).click();
   await canvas.waitFor();
+  await page.locator('.camera-tools').waitFor();
+  assert.deepEqual(await controlPositions(),initialDesktop,'Returning to 3D should restore the dock position');
   await button('How it works').click();
   await checkIcon(button('Close'),'cancel-01');
   await checkIcon(button('Locked test set'),'square-lock-01');
@@ -248,12 +394,37 @@ try {
   await page.getByText('Properties',{exact:true}).click();
   const best = rows.filter(r => r[4]).sort((a,b) => Number(b[7])-Number(a[7]))[0];
   const first = page.locator('.rank-row').first();
+  await page.getByText('Rent EV',{exact:true}).click();
+  const mostRent = rows.filter(r => r[4]).sort((a,b) => Number(b[15])-Number(a[15]))[0];
+  assert.ok((await first.innerText()).includes(mostRent[1]));
+  await page.getByText('Net cash',{exact:true}).click();
+  const mostNet = rows.filter(r => r[4]).sort((a,b) => Number(b[16])-Number(a[16]))[0];
+  assert.ok((await first.innerText()).includes(mostNet[1]));
+  await page.getByText('Visits',{exact:true}).click();
   assert.ok((await first.innerText()).includes(best[1]));
   assert.ok((await first.innerText()).includes((Number(best[7])/30_000).toFixed(2)+'%'));
   await first.click();
   assert.equal(await page.locator('.detail h3').innerText(), best[1]);
-  assert.ok((await page.locator('.stats').innerText()).includes(Number(best[2]).toLocaleString('en-US')));
-  assert.ok((await page.locator('.opponent-stat').innerText()).includes(Number(best[7]).toLocaleString('en-US')));
+  assert.ok((await page.locator('.stats').innerText()).includes('$'+Math.round(Number(best[15])).toLocaleString('en-US')));
+  const evRank = page.locator('.stats .ranked-stat').filter({hasText:'Rent EV'}).locator('.metric-rank');
+  assert.equal(await evRank.getAttribute('data-rank'),'11');
+  assert.equal(await evRank.getAttribute('data-peer-count'),'28');
+  assert.equal(await page.locator('.stats .metric-rank').count(),3);
+  await evRank.hover();
+  await page.getByRole('tooltip',{name:'Rank 11 of 28'}).waitFor();
+  await page.mouse.move(0,0);
+  await button('Square information').click();
+  const info = page.getByRole('dialog',{name:`About ${best[1]}`});
+  assert.ok((await info.locator('.square-info-stats').innerText()).includes(Number(best[2]).toLocaleString('en-US')));
+  assert.ok((await info.locator('.square-info-stats').innerText()).includes(Number(best[7]).toLocaleString('en-US')));
+  await info.getByRole('button',{name:'Close',exact:true}).click();
+  await info.waitFor({state:'hidden'});
+  await page.getByRole('button',{name:/Investment details/}).click();
+  const investment = page.getByRole('dialog',{name:`${best[1]} investment`});
+  assert.equal(await investment.getByRole('region',{name:'Development comparison'}).locator('tbody tr').count(),6);
+  assert.equal(await investment.getByRole('region',{name:'Development comparison'}).locator('tbody tr').nth(3).locator('.metric-rank').count(),7);
+  await investment.getByRole('button',{name:'Close',exact:true}).click();
+  await investment.waitFor({state:'hidden'});
   await page.mouse.move(0,0);
   await capture('property');
   await checkIcon(button('Next roll'),'arrow-right-02');
@@ -271,6 +442,11 @@ try {
   const cards = page.locator('.next-stop');
   const reachable = probabilities.map((rate,id) => ({rate,id})).filter(s => s.rate > 0);
   assert.equal(await cards.count(),reachable.length,'Each observed destination needs a card');
+  assert.equal(await cards.first().locator('.metric-rank').getAttribute('data-rank'),'1');
+  assert.equal(await cards.first().locator('.metric-rank').getAttribute('data-peer-count'),String(reachable.length));
+  await cards.first().locator('.metric-rank').hover();
+  await page.getByRole('tooltip',{name:`Rank 1 of ${reachable.length}`}).waitFor();
+  await page.mouse.move(0,0);
   const displayed = await cards.evaluateAll(nodes => nodes.map(el=>({
     id:Number(el.querySelector('.destination-index').textContent),
     name:el.querySelector('.destination-name').textContent,
@@ -351,6 +527,11 @@ try {
   assert.equal(await page.locator('.masthead').isVisible(),false);
   assert.equal(await page.locator('.result-pane').isVisible(),false);
   assert.deepEqual(await page.locator('.studio').boundingBox(),await canvas.boundingBox());
+  await checkDockCentered();
+  await button('Heatmap').click();
+  await checkDockCentered();
+  await button('Heatmap').click();
+  await checkDockCentered();
   await games.click();
   await page.getByRole('listbox').waitFor();
   await page.keyboard.press('Escape');
@@ -359,8 +540,10 @@ try {
   await page.keyboard.press('Escape');
   await button('Zoom in').click();
   await button('Reset camera').click();
+  await checkDockCentered();
+  const desktop = await controlPositions();
   await choosePlayers(2);
-  assert.deepEqual(await controlPositions(),desktop,'Opening the heatmap should keep camera and simulation controls in place');
+  assert.deepEqual(await controlPositions(),desktop,'Choosing players should keep camera and simulation controls in place');
   await button('Simulation settings').click();
   await page.getByRole('dialog',{name:'Simulation settings'}).waitFor();
   await capture('settings');
@@ -435,7 +618,8 @@ try {
   assert.equal(lines.reduce((n,r) => n + Number(r[2]), 0), 800_000_000);
   assert.equal(lines.reduce((n,r) => n + Number(r[7]), 0), 600_000_000);
   assert.equal(lines[30][2],'0');
-  assert.ok(lines.every(r => r.slice(-6).join() === '4,100,2000000,400,campus,1891'));
+  assert.ok(lines.every(r => r.slice(9,15).join() === '4,100,2000000,400,campus,1891'));
+  assert.ok(lines.filter(r => r[4]).every(r => Math.abs(Number(r[15])-Number(r[4])-Number(r[16])) < .011));
   await page.emulateMedia({reducedMotion:'no-preference'});
   await chooseGames('100 games');
   await button('Run simulation').click();
@@ -452,7 +636,10 @@ try {
   assert.equal(await page.locator('.detail h3').innerText(),'Green Library');
   await page.getByText('3D',{exact:true}).click();
   await canvas.waitFor();
+  const mobileDrawerHandle = page.getByRole('slider',{name:'Results drawer height'});
+  await mobileDrawerHandle.press('Home');
   await button('Reset camera').click();
+  await mobileDrawerHandle.press('ArrowUp');
   await page.mouse.move(0,0);
   await capture('mobile-3d-heat');
   await page.getByText('2D',{exact:true}).click();

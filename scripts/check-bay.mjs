@@ -50,7 +50,8 @@ async function sample(page, region) {
   const {x,y,width,height} = await page.locator('.studio').boundingBox();
   const side = Math.floor(Math.min(width,height) * .085);
   const left = region === 'water' ? x + width * .04 : x + (width-side)/2;
-  const top = region === 'water' ? y + height * .2 : y + (height-side)/2;
+  // The mobile toolbar floats above the smaller playable area. Sample below its shadow.
+  const top = region === 'water' ? y + height * (width < 600 ? .3 : .2) : y + (height-side)/2;
   return page.screenshot({clip:{x:left,y:top,width:side,height:side}});
 }
 
@@ -157,6 +158,18 @@ async function phone(browser) {
   const water = await sample(page,'water');
   await capture('reduced-motion');
   assert.ok((await sample(page,'water')).equals(water), 'Water moved with reduced motion');
+  const board = await sample(page,'courtyard');
+  const bounds = await canvas.boundingBox();
+  assert.deepEqual(Object.values(bounds).map(Math.round),[0,0,390,844],'Water extends behind the drawer');
+  const drawerHandle = page.getByRole('slider',{name:'Results drawer height'});
+  await drawerHandle.press('ArrowDown');
+  const controls = await page.locator('.board-controls').boundingBox();
+  const drawer = await page.locator('.results-drawer').boundingBox();
+  assert.ok(Math.abs(drawer.y-controls.y-controls.height-12) < 1,'The 3D controls should follow the drawer down');
+  assert.deepEqual(await canvas.boundingBox(),bounds);
+  await drawerHandle.press('ArrowUp');
+  assert.deepEqual(await canvas.boundingBox(),bounds,'Changing drawer height must keep the 3D view fixed');
+  assert.ok((await sample(page,'courtyard')).equals(board),'Changing drawer height moved the campus');
   await view('2D').tap();
   await painted();
   assert.equal(await studio.getAttribute('data-bay'),'dry','Reduced motion should skip draining');

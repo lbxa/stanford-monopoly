@@ -5,10 +5,11 @@ import {
   type CountProps, type MoreProps, type SettingsProps,
 } from '../app/Controls';
 import {Button} from '@/components/ui/button';
-import {TooltipProvider} from '@/components/ui/tooltip';
+import {TooltipProvider, TextTooltip} from '@/components/ui/tooltip';
 import {Toggle, ToggleGroup, ToggleGroupItem} from '@/components/ui/toggle';
 import {Select, SelectContent, SelectGroup, SelectItem, SelectTrigger, SelectValue} from '@/components/ui/select';
-import {Dialog, DialogContent, DialogHeader, DialogTitle} from '@/components/ui/dialog';
+import {Dialog, DialogContent} from '@/components/ui/dialog';
+import {NestedDetailsDrawer, ResultsDrawer} from '@/components/ui/drawer';
 import {
   AlertDialog, AlertDialogAction, AlertDialogCancel, AlertDialogContent, AlertDialogDescription,
   AlertDialogFooter, AlertDialogHeader, AlertDialogTitle,
@@ -49,14 +50,19 @@ function Segments<T extends string>({label,value,options,onChange}: Choices<T>) 
   </ToggleGroup>;
 }
 
-function Modal({title,children,onClose,confirm}: DialogProps) {
-  const close = (open:boolean) => { if (!open) onClose(); };
-  if (confirm) return <AlertDialog open onOpenChange={close}>
-    <AlertDialogContent>
+function Modal({title,children,onClose,confirm,drawer}: DialogProps) {
+  const [open,setOpen] = useState(true);
+  function finishClose(event:Event) {
+    event.preventDefault();
+    if (!open) onClose();
+  }
+  if (drawer) return <NestedDetailsDrawer title={title} onClose={onClose}>{children}</NestedDetailsDrawer>;
+  if (confirm) return <AlertDialog open={open} onOpenChange={setOpen}>
+    <AlertDialogContent onCloseAutoFocus={finishClose}>
       <AlertDialogHeader>
         <AlertDialogTitle>{title}</AlertDialogTitle>
-        <AlertDialogDescription asChild><div>{children}</div></AlertDialogDescription>
       </AlertDialogHeader>
+      <div className="dialog-scroll"><AlertDialogDescription asChild><div className="dialog-body">{children}</div></AlertDialogDescription></div>
       <AlertDialogFooter>
         <AlertDialogCancel>Cancel</AlertDialogCancel>
         <AlertDialogAction onClick={event => {
@@ -67,9 +73,8 @@ function Modal({title,children,onClose,confirm}: DialogProps) {
       </AlertDialogFooter>
     </AlertDialogContent>
   </AlertDialog>;
-  return <Dialog open onOpenChange={close}>
-    <DialogContent aria-describedby={undefined}>
-      <DialogHeader><DialogTitle tabIndex={-1}>{title}</DialogTitle></DialogHeader>
+  return <Dialog open={open} onOpenChange={setOpen}>
+    <DialogContent title={title} aria-describedby={undefined} onCloseAutoFocus={finishClose}>
       {children}
     </DialogContent>
   </Dialog>;
@@ -117,6 +122,7 @@ function More({open,onChange,label,children}: MoreProps) {
 
 const controls = {
   Button, Toggle, ToggleGroup:Segments, CountSelect, Dialog:Modal, SettingsFields, More, Progress, Badge,
+  ResultsDrawer, Tooltip:TextTooltip,
   runningIcon:<Spinner aria-hidden="true" data-icon="inline-start" />,
 };
 

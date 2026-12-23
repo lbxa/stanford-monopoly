@@ -11,6 +11,41 @@ const corners = [[-1,1],[1,1],[1,-1],[-1,-1]];
 // Leave a printed rim without letting crowded pawn bases overhang the top.
 export const columnInset = .05;
 
+export function createColumnHighlight() {
+  const mesh = new THREE.Group();
+  const cap = new THREE.Group(), posts = new THREE.Group();
+  const dark = new THREE.MeshBasicMaterial({color:0x282422});
+  const light = new THREE.MeshBasicMaterial({color:0xfffdf5});
+  // Meshes keep the outline thick enough to read from an angled camera.
+  for (const [material,thickness,y] of [[dark,.10,.018],[light,.052,.044]] as const) {
+    for (const sign of [-1,1]) {
+      const across = new THREE.Mesh(new THREE.BoxGeometry(1.05,.025,thickness),material);
+      across.position.set(0,y,sign*.475);
+      const along = new THREE.Mesh(new THREE.BoxGeometry(thickness,.025,1.05),material);
+      along.position.set(sign*.475,y,0);
+      cap.add(across,along);
+    }
+  }
+  // The two-tone corner posts identify the column even when its cap is hidden.
+  for (const x of [-1,1]) for (const z of [-1,1]) {
+    const edge = new THREE.Mesh(new THREE.BoxGeometry(.075,1,.075),dark);
+    edge.position.set(x*.5,0,z*.5);
+    const stripe = new THREE.Mesh(new THREE.BoxGeometry(.048,1,.048),light);
+    stripe.position.set(x*.523,0,z*.523);
+    posts.add(edge,stripe);
+  }
+  mesh.add(cap,posts);
+
+  function fit(width: number, depth: number, height: number) {
+    cap.position.y = height;
+    cap.scale.set(width,1,depth);
+    posts.visible = height > .01;
+    posts.position.y = height/2;
+    posts.scale.set(width,height,depth);
+  }
+  return {mesh,fit};
+}
+
 export function createHeatmap(print: THREE.Material) {
   // Each column has a bottom ring and a top ring. Group all printed faces
   // together and all shaded walls together, so the whole chart takes two draws.

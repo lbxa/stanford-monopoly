@@ -9,7 +9,7 @@ import {ButtonGroup, ButtonGroupSeparator} from '@/components/ui/button-group';
 import {Button} from '@/components/ui/button';
 import {createCampus} from './campus';
 import {base, boardInk, die, pawn, pawnLayout, placePawns, showRoll} from './boardArt';
-import {columnInset, createHeatmap} from './heatmap';
+import {columnInset, createColumnHighlight, createHeatmap} from './heatmap';
 import {createBay} from './bay';
 import {advanceTide,frameBoard,impactTide} from './bay-view';
 
@@ -46,11 +46,15 @@ function makeScene(canvas: HTMLCanvasElement, props: BoardProps, sound: SoundEff
   const columns = createHeatmap(caps);
   columns.setData(props.rows);
   const pieces = playerColors.map(pawn);
-  const highlight = new THREE.Mesh(new THREE.BoxGeometry(1,.02,1),
+  const highlight = new THREE.Group();
+  const flatHighlight = new THREE.Mesh(new THREE.BoxGeometry(1,.02,1),
     new THREE.MeshBasicMaterial({color:0xfeb22f, transparent:true,opacity:.32}));
-  const rim = new THREE.LineSegments(new THREE.EdgesGeometry(highlight.geometry),
+  const rim = new THREE.LineSegments(new THREE.EdgesGeometry(flatHighlight.geometry),
     new THREE.LineBasicMaterial({color:0x78101a}));
-  highlight.add(rim);
+  flatHighlight.add(rim);
+  flatHighlight.position.y = .014;
+  const columnHighlight = createColumnHighlight();
+  highlight.add(flatHighlight,columnHighlight.mesh);
   const ivory = die(false), ruby = die(true);
   scene.add(base(),print,columns.mesh,createCampus(),highlight,...pieces,ivory,ruby);
   const ray = new THREE.Raycaster();
@@ -107,9 +111,11 @@ function makeScene(canvas: HTMLCanvasElement, props: BoardProps, sound: SoundEff
       }
     }
     if (previous?.active != null) {
-      const trim = columns.mesh.visible ? columnInset * 2 : 0;
-      highlight.position.y = level(previous.active) + .014;
-      highlight.scale.set(tile(previous.active).width-trim,1,1.5-trim);
+      const {width} = tile(previous.active);
+      flatHighlight.visible = !columns.mesh.visible;
+      columnHighlight.mesh.visible = columns.mesh.visible;
+      flatHighlight.scale.set(width,1,1.5);
+      columnHighlight.fit(width-2*columnInset,1.5-2*columnInset,level(previous.active));
     }
     if (animate?.(time)) requestDraw();
     else {
@@ -262,7 +268,7 @@ function makeScene(canvas: HTMLCanvasElement, props: BoardProps, sound: SoundEff
     highlight.visible = next.active !== null;
     if (next.active !== null) {
       const {x,z,angle} = tile(next.active);
-      highlight.position.set(x,.014,z);
+      highlight.position.set(x,0,z);
       highlight.rotation.y = -angle;
     }
     requestDraw();

@@ -2,7 +2,8 @@ import {useContext, type ReactNode} from 'react';
 import {Card, CardAction, CardContent, CardHeader, CardTitle} from './Card';
 import {Controls} from './Controls';
 import {Icon} from './icons';
-import {number, pct, type Row} from './analysis';
+import {money, number, pct, relativeRank, rentPerVisit, type Row} from './analysis';
+import {RankedStat} from './MetricRank';
 import palm from './campus-00.webp';
 import study from './campus-10.webp';
 import oval from './campus-20.webp';
@@ -28,10 +29,11 @@ export function SquareArt({id,thumbnail=false}: {id:number;thumbnail?:boolean}) 
   </span>;
 }
 
-export function SquareCard({square,place,showStats,children}: {
-  square:Row; place:number; showStats:boolean; children?:ReactNode;
+export function SquareCard({square,rows,showStats,children}: {
+  square:Row; rows:Row[]; showStats:boolean; children?:ReactNode;
 }) {
   const {Badge} = useContext(Controls);
+  const properties = rows.filter(s => s.price > 0);
   return <Card className="square-card">
     <CardHeader className="square-cover">
       <SquareArt id={square.id} />
@@ -43,16 +45,31 @@ export function SquareCard({square,place,showStats,children}: {
       {children && <CardAction>{children}</CardAction>}
     </CardHeader>
     {showStats && <CardContent>
-      <dl className="stats">
-        <div><dt>Landing odds</dt><dd>{pct(square.share)}</dd></div>
-        <div><dt>Visits</dt><dd>{number(square.visits)}</dd></div>
-        <div><dt>Rank</dt><dd>{place} / 40</dd></div>
+      <dl className="stats" data-purchasable={square.price > 0}>
+        <RankedStat label="Landing odds" value={pct(square.share)} rank={relativeRank(square,rows,s => s.share)} />
         {square.price > 0 && <>
-          <div><dt>Price</dt><dd>${square.price}</dd></div>
-          <div><dt>Base rent</dt><dd>{square.kind === 'utility' ? '4× dice' : '$' + square.rent}</dd></div>
-          <div><dt>Rent / roll</dt><dd>${square.income.toFixed(2)}</dd></div>
+          <RankedStat label={<>Rent EV<span className="sr-only"> per game</span></>} value={money(square.rentEV)}
+            rank={relativeRank(square,properties,s => s.rentEV)} />
+          <RankedStat label="Price" value={money(square.price)} rank={relativeRank(square,properties,s => s.price)} />
         </>}
+        {!square.price && <RankedStat label="Visits" value={number(square.visits)} rank={relativeRank(square,rows,s => s.visits)} />}
       </dl>
     </CardContent>}
   </Card>;
+}
+
+export function SquareInformationStats({square,rows,players}: {square:Row; rows:Row[]; players:number}) {
+  const properties = rows.filter(s => s.price > 0);
+  const rent = rentPerVisit(square);
+  return <dl className="stats square-info-stats">
+    {square.price > 0 && <RankedStat label="Visits" value={number(square.visits)} rank={relativeRank(square,rows,s => s.visits)} />}
+    <RankedStat label="Opponent odds" value={pct(square.opponentShare)}
+      rank={relativeRank(square,square.price > 0 ? properties : rows,s => s.opponentShare)} />
+    {square.price > 0 && <>
+      <RankedStat label={players === 1 ? 'Proxy visits' : 'Opponent visits'}
+        value={number(players === 1 ? square.visits : square.opponentVisits)} rank={relativeRank(square,properties,s => s.opponentShare)} />
+      <RankedStat label={square.kind === 'utility' ? 'Avg. rent' : 'Base rent'}
+        value={rent === null ? '—' : money(rent)} rank={relativeRank(square,properties,rentPerVisit)} />
+    </>}
+  </dl>;
 }

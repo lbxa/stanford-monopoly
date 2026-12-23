@@ -1,14 +1,15 @@
-import {useContext, useEffect, useMemo, useRef, useState, type ComponentType} from 'react';
+import {useContext, useEffect, useMemo, useRef, useState, type ComponentType, type CSSProperties} from 'react';
 import {createEngine, type Result, type Rules} from './simulation';
 import {openingRun} from './opening';
 import {exportCSV, pct, stops, summarize} from './analysis';
 import {FlatBoard, type BoardProps} from './Board';
 import {playerColors} from './boardGeometry';
-import {Insights, linear, type Scale} from './Insights';
+import {DetailNavigation, Insights, linear, type Scale} from './Insights';
 import {Controls, ruleNames} from './Controls';
 import {Help, Settings} from './ModelDialogs';
 import {Icon} from './icons';
 import {Sound, useSoundEffects, type LoadSounds} from './sound';
+import {drawerHeights, drawerSnaps, type DrawerSnap} from './ResultsDrawer';
 import stanfordWordmark from './stanford-wordmark.svg';
 import './styles.css';
 
@@ -29,7 +30,7 @@ function download({result, seed, rules}: Run) {
 }
 
 export function Simulator({Board3D, engine = createEngine, scale = linear, loadSounds}: SimulatorProps) {
-  const {Button,Toggle,ToggleGroup,CountSelect,Progress,runningIcon} = useContext(Controls);
+  const {Button,Toggle,ToggleGroup,CountSelect,Progress,runningIcon,ResultsDrawer} = useContext(Controls);
   const {sound,status,toggle} = useSoundEffects(loadSounds);
   const [bay, setBay] = useState<BayPhase>(() =>
     Board3D && typeof window !== 'undefined' && window.innerWidth >= 850 ? 'filling' : 'dry');
@@ -37,8 +38,14 @@ export function Simulator({Board3D, engine = createEngine, scale = linear, loadS
   const [unavailable, setUnavailable] = useState(false);
   const [heat, setHeat] = useState(false);
   const [expanded, setExpanded] = useState(false);
+  const [mobile, setMobile] = useState(() => typeof window !== 'undefined' && window.matchMedia('(max-width:849px)').matches);
+  const [viewportHeight,setViewportHeight] = useState(() => typeof window !== 'undefined' ? window.innerHeight : 844);
+  const [drawerSnap, setDrawerSnap] = useState<DrawerSnap>(drawerSnaps[1]);
   const [hovered, setHovered] = useState<number|null>(null);
   const [selected, setSelected] = useState<number|null>(null);
+  const viewingCard = selected !== null;
+  const heights = useMemo(() => drawerHeights(viewportHeight,viewingCard),[viewportHeight,viewingCard]);
+  const boardDrawerReserve = drawerHeights(viewportHeight,false).preview;
   const [modal, setModal] = useState<'help' | 'settings' | null>(null);
   const [games, setGames] = useState(initialGames);
   const [players, setPlayers] = useState(initialPlayers);
@@ -68,6 +75,21 @@ export function Simulator({Board3D, engine = createEngine, scale = linear, loadS
     active, heat, rows, tokens, player, dice, onHover:setHovered, onSelect:select,
     onUnavailable:() => { setUnavailable(true); setBay('dry'); },
   };
+
+  useEffect(() => {
+    const query = window.matchMedia('(max-width:849px)');
+    const update = () => {
+      setMobile(query.matches);
+      setViewportHeight(window.innerHeight);
+    };
+    query.addEventListener('change', update);
+    window.addEventListener('resize',update);
+    update();
+    return () => {
+      query.removeEventListener('change', update);
+      window.removeEventListener('resize',update);
+    };
+  }, []);
 
   function finishTide(full: boolean) {
     setBay(phase => {
@@ -133,16 +155,34 @@ export function Simulator({Board3D, engine = createEngine, scale = linear, loadS
   function select(id: number) {
     sound.play('square');
     const trigger = document.activeElement;
+    const keyboard = trigger instanceof HTMLElement && trigger.matches(':focus-visible');
     if (selected === null && trigger instanceof HTMLElement) returnFocus.current = trigger;
     setSelected(id);
     setHovered(null);
     setExpanded(false);
+    if (mobile && (expanded || drawerSnap === drawerSnaps[0])) setDrawerSnap(drawerSnaps[1]);
     requestAnimationFrame(() => {
-      // A keyboard user may have already moved to a control on the new card.
-      if (document.activeElement !== trigger && document.activeElement !== document.body) return;
-      panel.current?.querySelector<HTMLButtonElement>('.detail-nav button')?.focus({preventScroll:true});
       panel.current?.scrollTo(0,0);
-      if (window.innerWidth < 850) panel.current?.scrollIntoView({block:'start'});
+      // A keyboard user may have already moved to a control on the new card.
+      if (mobile && !keyboard) return;
+      if (document.activeElement !== trigger && document.activeElement !== document.body) return;
+      if (trigger instanceof HTMLElement && trigger.closest('.detail-nav')) return;
+      const container = panel.current?.closest('.results-drawer') ?? panel.current;
+      container?.querySelector<HTMLButtonElement>('.detail-nav button')?.focus({preventScroll:true});
+    });
+  }
+
+  function backToRankings() {
+    sound.play('back');
+    setSelected(null);
+    setHovered(null);
+    if (mobile && drawerSnap === drawerSnaps[0]) setDrawerSnap(drawerSnaps[1]);
+    requestAnimationFrame(() => {
+      const target = returnFocus.current;
+      if (mobile && !panel.current?.contains(target)) {
+        panel.current?.scrollTo(0,0);
+        target?.focus({preventScroll:true});
+      } else target?.focus();
     });
   }
 
@@ -194,8 +234,18 @@ export function Simulator({Board3D, engine = createEngine, scale = linear, loadS
   const heatKey = heat && <span className="heat-key" aria-label="Heatmap scale">
     <span>&lt;1.8%</span><i /><span>4%+</span>
   </span>;
+  const results = <>
+    <Insights active={active} selected={selected} rows={rows} result={run.result}
+      onHover={setHovered} onSelect={select} scale={scale} test={run === testRun} mobile={mobile}
+      onBack={backToRankings} rules={run.rules} />
+    <footer>
+      <Button variant="ghost" onClick={e => openDialog('help',e.currentTarget)}><Icon name="information-circle" data-icon="inline-start" />
+        {ruleNames[run.rules]} · Seed {run.seed}</Button>
+    </footer>
+  </>;
   return <Sound.Provider value={sound}><main className="campus-app" data-expanded={expanded}>
-    <div className="workspace">
+    <div className="workspace" data-viewing-card={viewingCard} data-drawer-snap={drawerSnap}
+      style={{'--drawer-preview-height':`${heights.preview}px`,'--board-drawer-reserve':`${boardDrawerReserve}px`} as CSSProperties}>
       <section className="studio" aria-label="Stanford board simulator" data-bay={bay}>
         <div className="view-tools" onPointerEnter={() => setHovered(null)}>
           <header className="masthead">
@@ -263,65 +313,58 @@ export function Simulator({Board3D, engine = createEngine, scale = linear, loadS
             {hovered} · {rows[hovered].name}<b>{pct(rows[hovered].share)}</b>
           </div>}
         </div>
-        <div className="board-controls" ref={Board3D ? setCameraDock : undefined}>
-          {heatKey || (unavailable && <span className="view-notice">2D view · WebGL unavailable</span>)}
-          <Button variant="ghost" className="replay" disabled={running} onClick={() => {
-            sound.stop('replay');
-            sound.play(playing ? 'pause' : 'play');
-            if (replay >= replayLength) setReplay(0);
-            setPlaying(!playing);
-          }} aria-label={playing ? 'Pause replay' : 'Replay last game'}>
-            <Icon name={playing ? 'pause' : 'play'} data-icon="inline-start" />
-            {dice ? <span className="roll-info">
-              <span className="player-tag" style={{background:playerColors[player]}} title={`Player ${player+1}`}>P{player+1}</span>
-              <span className="roll-value"><span className="roll-prefix">Roll </span>{replay} · {dice[0]} + {dice[1]}</span>
-              <strong title={stops[tokens[player]].name}>{stops[tokens[player]].name}</strong>
-            </span> :
-              playing ? 'Starting replay' : 'Replay last game'}
-          </Button>
-          {dice && <span className="sr-only" role="status">
-            Player {player+1}, roll {replay} of {replayLength}. {dice[0]} and {dice[1]}. {stops[tokens[player]].name}.
-          </span>}
-          <div className="simulation-bar" ref={simulationBar}>
-            <CountSelect kind="players" value={players} disabled={running} onChange={value => {
-              sound.play('choose');
-              setPlayers(value);
-            }} />
-            <CountSelect kind="games" value={games} disabled={running} onChange={value => {
-              sound.play('choose');
-              setGames(value);
-            }} />
-            <Button variant="ghost" size="icon" aria-label="Simulation settings" disabled={running}
-              onClick={e => openDialog('settings',e.currentTarget)}><Icon name="sliders-horizontal" data-icon="inline-start" /></Button>
-            <Button aria-label={running ? `Cancel · ${percent}%` : 'Run simulation'} onClick={() => {
-              if (!running) return simulate(games, nextSeed, run.rules);
-              stopWork();
-              sound.play('cancel');
-              setProgress(null);
-              setGames(run.result.games);
-              setPlayers(run.result.players);
-            }}>
-              {running ? <>{runningIcon}<span>Cancel<span className="run-extra"> · {percent}%</span></span></>
-                : <><Icon name="play" data-icon="inline-start" /><span>Run<span className="run-extra"> simulation</span></span></>}
+        <div className="control-dock">
+          <div className="board-controls" ref={Board3D ? setCameraDock : undefined}
+            style={{'--drawer-height':`${heights[drawerSnap]}px`} as CSSProperties}>
+            {heatKey || (unavailable && <span className="view-notice">2D view · WebGL unavailable</span>)}
+            <Button variant="ghost" className="replay" disabled={running} onClick={() => {
+              sound.stop('replay');
+              sound.play(playing ? 'pause' : 'play');
+              if (replay >= replayLength) setReplay(0);
+              setPlaying(!playing);
+            }} aria-label={playing ? 'Pause replay' : 'Replay last game'}>
+              <Icon name={playing ? 'pause' : 'play'} data-icon="inline-start" />
+              {dice ? <span className="roll-info">
+                <span className="player-tag" style={{background:playerColors[player]}} title={`Player ${player+1}`}>P{player+1}</span>
+                <span className="roll-value"><span className="roll-prefix">Roll </span>{replay} · {dice[0]} + {dice[1]}</span>
+                <strong title={stops[tokens[player]].name}>{stops[tokens[player]].name}</strong>
+              </span> :
+                playing ? 'Starting replay' : 'Replay last game'}
             </Button>
-            {running && <Progress value={percent} />}
+            {dice && <span className="sr-only" role="status">
+              Player {player+1}, roll {replay} of {replayLength}. {dice[0]} and {dice[1]}. {stops[tokens[player]].name}.
+            </span>}
+            <div className="simulation-bar" ref={simulationBar}>
+              <CountSelect kind="players" value={players} disabled={running} onChange={value => {
+                sound.play('choose');
+                setPlayers(value);
+              }} />
+              <CountSelect kind="games" value={games} disabled={running} onChange={value => {
+                sound.play('choose');
+                setGames(value);
+              }} />
+              <Button variant="ghost" size="icon" aria-label="Simulation settings" disabled={running}
+                onClick={e => openDialog('settings',e.currentTarget)}><Icon name="sliders-horizontal" data-icon="inline-start" /></Button>
+              <Button aria-label={running ? `Cancel · ${percent}%` : 'Run simulation'} onClick={() => {
+                if (!running) return simulate(games, nextSeed, run.rules);
+                stopWork();
+                sound.play('cancel');
+                setProgress(null);
+                setGames(run.result.games);
+                setPlayers(run.result.players);
+              }}>
+                {running ? <>{runningIcon}<span>Cancel<span className="run-extra"> · {percent}%</span></span></>
+                  : <><Icon name="play" data-icon="inline-start" /><span>Run<span className="run-extra"> simulation</span></span></>}
+              </Button>
+              {running && <Progress value={percent} />}
+            </div>
           </div>
         </div>
       </section>
-      <div className="result-pane" ref={panel}>
-        <Insights active={active} selected={selected} rows={rows} result={run.result}
-          onHover={setHovered} onSelect={select} scale={scale} test={run === testRun}
-          onBack={() => {
-            sound.play('back');
-            setSelected(null);
-            setHovered(null);
-            requestAnimationFrame(() => returnFocus.current?.focus());
-          }} rules={run.rules} />
-        <footer>
-          <Button variant="ghost" onClick={e => openDialog('help',e.currentTarget)}><Icon name="information-circle" data-icon="inline-start" />
-            {ruleNames[run.rules]} · Seed {run.seed}</Button>
-        </footer>
-      </div>
+      {!mobile && <div className="result-pane" ref={panel}>{results}</div>}
+      {mobile && <ResultsDrawer visible={!expanded} snap={drawerSnap} heights={heights} onSnapChange={setDrawerSnap} panel={panel}
+        header={selected !== null ? <DetailNavigation selected={selected} onBack={backToRankings} onSelect={select} />
+          : drawerSnap === drawerSnaps[0] ? <span className="drawer-label">Strategies</span> : null}>{results}</ResultsDrawer>}
     </div>
     {modal === 'help' && <Help games={run.result.games} players={run.result.players} wasm={engine !== createEngine}
       has3D={!!Board3D && !unavailable} running={running}

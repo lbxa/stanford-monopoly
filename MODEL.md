@@ -68,7 +68,59 @@ that position. Assume you own only that property for the whole run.
 One shuttle earns $25 per visit. For one utility, sum four times the
 landing dice across eligible visits and divide by all eligible rolls.
 Cards change where a roll ends, with no extra rent or rerolls for payment.
-The model omits purchases, trades, buildings and bankruptcies.
+The simulation omits cash balances, purchases during play, trades,
+mortgages and bankruptcies.
+
+## Rent and investment scenarios
+
+The student chose to compare properties as if they were owned at the start
+of each 100-roll game. Keep the same simulated movement and assume every
+opponent who finishes a roll on an owned property pays its listed rent.
+In a solo run, the single player's 100 rolls represent one opponent.
+
+The expected value (EV) of rent for a property is its average opponent
+visits per game multiplied by its rent per visit. For utilities, average
+the sum of the dice-based rent over the games instead. Rent EV is zero
+on a square that cannot collect rent. Rent less purchase price measures
+the expected cash collected after paying for the property up front. It
+excludes resale value. Payback rolls are the price divided by the mean
+rent per opponent roll, assuming the same average rent rate continues.
+
+For a color group, compare owning all its deeds at their printed prices,
+with every property at the same level of development (zero through four
+houses per property, or one hotel). Unbuilt properties in a complete set
+earn twice their base rent. Prices per house and rents at each level come
+from the classic U.S. title deeds by board position. A hotel costs one
+more building purchase after four houses. The group investment is the
+sum of all deed prices and building costs. Group rent EV sums the EV of
+each property, and group net cash subtracts the investment. Comparing
+adjacent levels shows the extra investment and extra rent EV from adding
+one building per property. These are hypothetical up-front investments
+with unlimited access to buildings and enough money to pay the rent.
+
+Shuttles and utilities have no buildings. Compare the selected deed's
+rent EV as the number of owned shuttles or utilities changes. Shuttle
+rent is $25, $50, $100 or $200 for one through four owned shuttles.
+Owning both utilities raises the dice multiplier from four to ten.
+The scenario continues to use the recorded landing dice, including for
+card redirects, without special card payment rules.
+
+## Relative rankings
+
+Rank every displayed metric from highest to lowest before rounding for
+display. Equal values share the same rank. Landing odds and total visits
+compare all 40 squares. Property purchase, rent and opponent metrics compare
+the 28 purchasable properties. Opponent odds on other squares compare all
+40 squares. For a utility, rent per visit uses its
+observed average dice-based rent. A payback estimate is available only when
+the expected rent is positive. A rank of 1 indicates the highest value,
+including the most expensive price or longest payback.
+
+At each building level, compare the selected property's rent and EV across
+the 22 buildable properties. Set totals and upgrade increments compare the
+eight complete color groups at the same level. An ownership bonus compares
+the two utilities or four shuttles at the same number of owned deeds.
+Conditional next-roll ranks compare the observed destinations from that square.
 
 Development checks use reproducible simulated runs and mathematical
 probabilities. They do not evaluate real player behavior. The student chose

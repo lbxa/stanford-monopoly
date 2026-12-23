@@ -8,11 +8,16 @@ count and select **Run simulation**. The default is four. Each player gets
 400 rolls per game with four players.
 
 The chart and heatmap count every player's landings. **Properties** ranks
-stops by the share of rolls from Player 1's opponents. In solo mode the
-single player's path estimates how an opponent would move.
+stops by the share of rolls from Player 1's opponents, expected rent
+per game (**Rent EV**) or expected rent less price (**Net cash**). In solo mode the single player's path estimates
+how an opponent would move.
 
 Select a square to see its share, visits, rank and most likely destinations.
 Choose **Next roll** to see where that same player went next.
+Purchasable squares also show expected base rent per game, net cash after
+the purchase price and estimated payback rolls. The development comparison
+uses complete color groups, equal building levels and the classic deed
+prices and rents. Each scenario assumes ownership for the entire game.
 **Replay last game** shows the last simulated game in turn order. The player
 number and color match the moving token. Eligible doubles give the same
 player another roll. Players who reach 100 rolls sit out the rest of the game.
@@ -53,8 +58,9 @@ to see every destination observed from that square, sorted by frequency.
 Select a destination to open its card. The final roll for each player in
 each game has no next roll, so it stays out of these percentages.
 
-Prices and base rents follow classic U.S. Monopoly by square. Players do not
-trade, build or go bankrupt. See [the probability model](MODEL.md) and
+Prices, building costs and rents follow classic U.S. Monopoly by square.
+Development is an up-front investment scenario over the simulated movement.
+See [the probability model](MODEL.md) and
 [sources](SOURCES.md). Leave **How it works → Locked test set** closed
 until the student's final check.
 
@@ -165,6 +171,7 @@ use the site's CSS for compact spacing, Stanford colors and 16 px labels.
 | Movement rules and random seed | FieldGroup, FieldSet, FieldLegend, Field, FieldLabel, FieldDescription, FieldError, RadioGroup, RadioGroupItem and Input |
 | Final run confirmation and result label | AlertDialog with Cancel and Action, Badge |
 | Rankings and square details | Collapsible and Button for rows, navigation and next-roll analysis |
+| Mobile strategy and square cards | Non-modal Drawer (Base UI), with collapsed, preview and expanded snap points |
 | Illustrated squares | [Card, CardHeader, CardTitle, CardAction and CardContent](app/Card.tsx), Badge and Button |
 | Board loading and 2D squares | Skeleton and Button |
 

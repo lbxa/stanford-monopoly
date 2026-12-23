@@ -1,10 +1,16 @@
-import {useContext, useState} from 'react';
+import {useContext, useEffect, useRef, useState} from 'react';
 import {ROLLS, type Rules, type Result} from './simulation';
-import {nextStops, number, pct, rank, type Ranking, type Row} from './analysis';
+import {money, nextStops, number, opponentRollsPerGame, pct, rank, relativeRank, type Ranking, type Row} from './analysis';
 import {Controls} from './Controls';
-import {SquareArt, SquareCard} from './SquareCard';
+import {SquareArt, SquareCard, SquareInformationStats} from './SquareCard';
 import {Icon} from './icons';
 import {Sound} from './sound';
+import {PropertyInvestment} from './PropertyInvestment';
+import {RankLabel} from './MetricRank';
+
+const cashQuote = new Intl.NumberFormat('en-US',{
+  style:'currency',currency:'USD',minimumFractionDigits:2,maximumFractionDigits:2,signDisplay:'exceptZero',
+});
 
 export type Scale = (maximum: number) => (share: number) => number;
 export const linear: Scale = maximum => share => share / maximum;
@@ -15,7 +21,7 @@ type Selection = {
 };
 type PanelProps = Selection & {
   rows: Row[]; result: Result; rules: Rules; scale: Scale; test: boolean;
-  selected: number | null; onBack: () => void;
+  selected: number | null; onBack: () => void; mobile?: boolean;
 };
 
 function Distribution({rows, scale, active, onHover, onSelect}: Selection & {rows: Row[]; scale: Scale}) {
@@ -80,8 +86,16 @@ function Rankings({rows, result, scale, active, onHover, onSelect}: PanelProps) 
   const sound = useContext(Sound);
   const [mode, setMode] = useState<Ranking>('most');
   const [all, setAll] = useState(false);
+  const propertyMode = mode === 'property' || mode === 'rent' || mode === 'net';
+  const monetary = mode === 'rent' || mode === 'net';
+  const category = propertyMode ? 'property' : mode;
   const sorted = rank(rows, mode);
-  const width = scale(Math.max(...sorted.map(s => s.rate)));
+  const width = scale(Math.max(...sorted.map(s => Math.abs(s.rate))) || 1);
+  function chooseMode(value:Ranking) {
+    if (value !== mode) sound.play('choose');
+    setMode(value);
+    setAll(false);
+  }
   const list = (start:number,end?:number) => (
     <ol className="ranking-list" start={start+1}>
       {sorted.slice(start,end).map(s =>
@@ -90,32 +104,37 @@ function Rankings({rows, result, scale, active, onHover, onSelect}: PanelProps) 
             onPointerEnter={() => onHover(s.id)} onPointerLeave={() => onHover(null)}
             onFocus={() => onHover(s.id)} onBlur={() => onHover(null)}
             onClick={() => onSelect(s.id)}>
-            <span className="rank-number">{s.place}</span>
+            <RankLabel rank={{place:s.place,total:sorted.length}} numberOnly />
             <SquareArt id={s.id} thumbnail />
             <span className="rank-entry"><span>{s.name}</span>
-              <span className="track"><i style={{width: width(s.rate)*100 + '%', background: s.color}} /></span>
+              {monetary && <span className="rank-price">{mode === 'net' && <>Rent {money(s.rentEV)} · </>}Price {money(s.price)}</span>}
+              {mode !== 'net' && <span className="track"><i style={{width: width(s.rate)*100 + '%', background: s.color}} /></span>}
             </span>
-            <b>{pct(s.rate)}</b>
+            <b>{monetary ? money(s.rate) : pct(s.rate)}</b>
           </Button>
         </li>)}
     </ol>
   );
-  return <section className="ranking" aria-label="Ranked squares">
-    <ToggleGroup<Ranking> label="Ranking" value={mode} onChange={value => {
-      if (value !== mode) sound.play('choose');
-      setMode(value);
-      setAll(false);
+  return <section className="ranking" aria-label="Ranked squares" data-measure={mode}>
+    <ToggleGroup<'most'|'least'|'property'> label="Ranking" value={category} onChange={value => {
+      if (value !== category) chooseMode(value);
     }}
       options={[{value:'most',label:'Most visited'}, {value:'least',label:'Least visited'}, {value:'property',label:'Properties'}]} />
+    {propertyMode && <div className="property-measure">
+      <ToggleGroup<'property'|'rent'|'net'> label="Property measure" value={mode} onChange={chooseMode}
+        options={[{value:'property',label:'Visits'},{value:'rent',label:'Rent EV'},{value:'net',label:'Net cash'}]} />
+    </div>}
     {mode === 'property' && <p className="explain">{result.players > 1
-      ? `Ranked by where Player 1’s opponents landed in ${number((result.players - 1) * ROLLS * result.games)} rolls.`
-      : 'Solo mode uses your rolls to estimate where an opponent would land.'}</p>}
+      ? `${number((result.players - 1) * ROLLS * result.games)} simulated opponent rolls`
+      : 'Solo rolls stand in for an opponent.'}</p>}
+    {mode === 'rent' && <p className="explain">Rent per game · {number(opponentRollsPerGame(result.players))} opponent rolls</p>}
+    {mode === 'net' && <p className="explain">Rent EV less purchase price per game</p>}
     {list(0,5)}
     <More open={all} onChange={open => {
       sound.play(open ? 'expand' : 'shrink');
       setAll(open);
     }}
-      label={all ? 'Show fewer' : `View all ${sorted.length} ${mode === 'property' ? 'properties' : 'squares'}`}>
+      label={all ? 'Show fewer' : `View all ${sorted.length} ${propertyMode ? 'properties' : 'squares'}`}>
       {all && list(5)}
     </More>
   </section>;
@@ -124,15 +143,11 @@ function Rankings({rows, result, scale, active, onHover, onSelect}: PanelProps) 
 function strategy(s: Row, rows: Row[], rules: Rules) {
   if (s.price) {
     const properties = rank(rows, 'property');
-    const place = properties.find(p => p.id === s.id)!.place;
     const average = properties.reduce((n,p) => n + p.rate, 0) / properties.length;
+    if (!average) return 'No opponent visits to purchasable properties were observed.';
     const delta = Math.round(Math.abs(s.opponentShare / average - 1) * 100);
     const comparison = delta < 1 ? 'about as many visits as' : `${delta}% ${s.opponentShare > average ? 'more' : 'fewer'} visits than`;
-    const suggestion = rules === 'dice' ? 'With dice alone, small differences can come from chance.'
-      : place <= 7 ? 'Prioritize it for frequent rent payments.'
-      : place > 21 ? 'If visits matter most, save your money for a busier stop.'
-      : 'Compare its price and rent with nearby properties before buying.';
-    return `#${place} of ${properties.length} properties. This stop gets ${comparison} the average property. ${suggestion}`;
+    return `This stop gets ${comparison} the average property.`;
   }
   if (rules === 'dice') return 'With dice only, this square has no special effect. The most likely next roll totals seven.';
   switch (s.kind) {
@@ -153,7 +168,7 @@ function DestinationCards({stops,active,onHover,onSelect}: Selection & {stops:De
   const {Button} = useContext(Controls);
   return <div className="destinations" role="group" aria-label="Next destinations">
     {stops.map(s => <Button variant="ghost" key={s.id} className="next-stop" data-active={active === s.id}
-      aria-label={`${s.name}, square ${s.id}, ${pct(s.share)} on the next roll, ${number(s.visits)} simulated visits`}
+      aria-label={`${s.name}, square ${s.id}, ${pct(s.share)} on the next roll, ${number(s.visits)} simulated visits${s.rank ? `, rank ${s.rank.place} of ${s.rank.total}` : ''}`}
       onPointerEnter={() => onHover(s.id)} onPointerLeave={() => onHover(null)}
       onFocus={() => onHover(s.id)} onBlur={() => onHover(null)} onClick={() => onSelect(s.id)}>
       <SquareArt id={s.id} />
@@ -161,29 +176,60 @@ function DestinationCards({stops,active,onHover,onSelect}: Selection & {stops:De
       <span className="destination-name">{s.name}</span>
       <span className="destination-odds">
         <b>{pct(s.share)}</b>
+        <RankLabel rank={s.rank} />
         <Icon name="arrow-right-01" data-icon="inline-end" />
       </span>
     </Button>)}
   </div>;
 }
 
-function Detail(props: PanelProps & {next:Destinations; conditional:boolean; toggle:()=>void}) {
+export function DetailNavigation({selected,onBack,onSelect}: {selected:number; onBack:()=>void; onSelect:(id:number)=>void}) {
   const {Button} = useContext(Controls);
+  return <nav className="detail-nav" aria-label="Square navigation">
+    <Button variant="ghost" onClick={onBack}><Icon name="arrow-left-01" data-icon="inline-start" />Rankings</Button>
+    <Button variant="ghost" size="icon" aria-label="Previous square" onClick={() => onSelect((selected+39)%40)}><Icon name="arrow-left-01" /></Button>
+    <Button variant="ghost" size="icon" aria-label="Next square" onClick={() => onSelect((selected+1)%40)}><Icon name="arrow-right-01" /></Button>
+  </nav>;
+}
+
+function Detail(props: PanelProps & {next:Destinations; conditional:boolean; toggle:()=>void}) {
+  const {Button,Dialog} = useContext(Controls);
+  const sound = useContext(Sound);
   const {selected,next,conditional,rows,rules,result,onBack,onSelect} = props;
   const s = rows[selected!];
-  const place = rows.filter(p => p.visits > s.visits).length + 1;
+  const [details,setDetails] = useState<'info'|'investment'|null>(null);
+  const trigger = useRef<HTMLButtonElement|null>(null);
+  function openDetails(kind:'info'|'investment',button:HTMLButtonElement) {
+    sound.play('open');
+    trigger.current = button;
+    setDetails(kind);
+  }
+  function closeDetails() {
+    sound.play('back');
+    setDetails(null);
+    requestAnimationFrame(() => trigger.current?.focus({preventScroll:true}));
+  }
   return <section className="detail" aria-label="Square details">
-    <div className="detail-nav">
-      <Button variant="ghost" onClick={onBack}><Icon name="arrow-left-01" data-icon="inline-start" />Rankings</Button>
-      <Button variant="ghost" size="icon" aria-label="Previous square" onClick={() => onSelect((s.id+39)%40)}><Icon name="arrow-left-01" /></Button>
-      <Button variant="ghost" size="icon" aria-label="Next square" onClick={() => onSelect((s.id+1)%40)}><Icon name="arrow-right-01" /></Button>
-    </div>
-    <SquareCard square={s} place={place} showStats={!conditional}>
+    {!props.mobile && <DetailNavigation selected={s.id} onBack={onBack} onSelect={onSelect} />}
+    <SquareCard square={s} rows={rows} showStats={!conditional}>
       {next.length > 0 && <Button className="roll-switch" variant="ghost" onClick={props.toggle}>
         {conditional ? 'All rolls' : 'Next roll'}<Icon name={conditional ? 'arrow-left-02' : 'arrow-right-02'} data-icon="inline-end" />
       </Button>}
+      <Button variant="ghost" size="icon" className="card-info" aria-label="Square information" aria-haspopup="dialog"
+        onClick={event => openDetails('info',event.currentTarget)}><Icon name="information-circle" /></Button>
     </SquareCard>
     {!conditional && <>
+      {s.price > 0 && <Button variant="outline" className="investment-action" aria-haspopup="dialog"
+        onClick={event => openDetails('investment',event.currentTarget)}>
+        <span className="investment-action-copy">
+          <span className="investment-action-cash">
+            <strong className="investment-action-value" data-tone={s.rentNet >= .005 ? 'gain' : s.rentNet <= -.005 ? 'loss' : 'even'}>{cashQuote.format(s.rentNet)}</strong>
+            <RankLabel rank={relativeRank(s,rows.filter(r => r.price > 0),r => r.rentNet)} />
+          </span>
+          <span className="investment-action-subtitle">Net cash · Investment details</span>
+        </span>
+        <Icon name="arrow-right-01" data-icon="inline-end" />
+      </Button>}
       {next.length > 0 && <>
         <div className="odds-heading">
           <h4>Likely next stops</h4>
@@ -198,11 +244,17 @@ function Detail(props: PanelProps & {next:Destinations; conditional:boolean; tog
         </div>
         <DestinationCards {...props} stops={next.slice(0,4)} />
       </>}
-      {s.price > 0 && result.players > 1 && <p className="opponent-stat">
-        Player 1’s opponents landed here <b>{number(s.opponentVisits)}</b> times ({pct(s.opponentShare)} of their rolls).
-      </p>}
-      <p>{strategy(s, rows, rules)}</p>
     </>}
+    {details && <Dialog title={details === 'info' ? `About ${s.name}` : `${s.name} investment`} drawer={props.mobile} onClose={closeDetails}>
+      {details === 'info' ? <>
+        <SquareInformationStats square={s} rows={rows} players={result.players} />
+        <p>{strategy(s,rows,rules)}</p>
+        <p>Ranks run highest to lowest. Landing odds and visits compare all 40 squares. Rent EV and price compare all 28 purchasable properties. Equal values share a rank.</p>
+        {s.price > 0 && <p>Rent EV assumes ownership from the start of a game of {number(opponentRollsPerGame(result.players))} opponent rolls, with all rent paid. {result.players === 1 && 'Solo rolls represent an opponent.'}</p>}
+        {s.price > 0 && <p>Net cash is rent less purchase and development costs, before resale. Payback uses the average rent rate. Rank 1 means the highest value, including cost and payback.</p>}
+        {s.group && <p>Building requires the full color set ({rows.filter(r => r.group === s.group).map(r => r.name).join(', ')}) and even development. Full sets earn double unbuilt rent.</p>}
+      </> : <PropertyInvestment square={s} rows={rows} players={result.players} />}
+    </Dialog>}
   </section>;
 }
 
@@ -211,30 +263,30 @@ export function Insights(props: PanelProps) {
   const sound = useContext(Sound);
   const [conditional, setConditional] = useState(false);
   const {selected, result, rows} = props;
+  useEffect(() => { if (selected === null) setConditional(false); }, [selected]);
   const destinations = selected === null ? [] : nextStops(result, selected);
   const from = conditional && destinations.length ? rows[selected!] : null;
   const count = from ? destinations.reduce((total, s) => total + s.visits, 0) : result.games * ROLLS * result.players;
   const distribution = from ? rows.map(s => ({
     ...s, share: destinations.find(d => d.id === s.id)?.share ?? 0,
   })) : rows;
+  const rankings = <div hidden={selected !== null}><Rankings {...props} /></div>;
   return <aside className="insights" aria-label="Simulation results">
     {selected !== null && <Detail {...props} next={destinations} conditional={!!from} toggle={() => {
       sound.play(from ? 'back' : 'choose');
       setConditional(!from);
-    }} onBack={() => {
-      setConditional(false);
-      props.onBack();
     }} />}
     <h2>{from ? 'Next roll' : 'Landing odds'}</h2>
     <p className="sample" aria-live="polite">
       <span>{number(count)} simulated rolls</span>{from ? <> <span className="origin">from {from.name}</span></> :
         ` · ${result.players} ${result.players === 1 ? 'player' : 'players'}`}{props.test && <Badge>Test set</Badge>}
     </p>
+    {props.mobile && rankings}
     <Distribution {...props} rows={distribution} />
     {from && <DestinationCards {...props} stops={destinations} onSelect={id => {
       setConditional(false);
       props.onSelect(id);
     }} />}
-    <div hidden={props.selected !== null}><Rankings {...props} /></div>
+    {!props.mobile && rankings}
   </aside>;
 }

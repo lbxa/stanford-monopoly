@@ -1,5 +1,6 @@
 import type {ComponentProps} from 'react';
 import {Tooltip as TooltipPrimitive} from 'radix-ui';
+import type {TooltipProps} from '../../../app/Controls';
 
 export const TooltipProvider = TooltipPrimitive.Provider;
 export const Tooltip = TooltipPrimitive.Root;
@@ -12,4 +13,11 @@ export function TooltipContent({children,sideOffset=6,...props}: ComponentProps<
       <TooltipPrimitive.Arrow />
     </TooltipPrimitive.Content>
   </TooltipPrimitive.Portal>;
+}
+
+export function TextTooltip({text,children}: TooltipProps) {
+  return <Tooltip>
+    <TooltipTrigger asChild>{children}</TooltipTrigger>
+    <TooltipContent onEscapeKeyDown={event => event.stopPropagation()}>{text}</TooltipContent>
+  </Tooltip>;
 }

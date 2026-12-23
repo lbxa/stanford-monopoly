@@ -10,15 +10,15 @@ export function AlertDialogContent({children,...props}: ComponentProps<typeof Al
   return <AlertDialogPrimitive.Portal>
     <AlertDialogPrimitive.Overlay data-slot="dialog-overlay" />
     <AlertDialogPrimitive.Content data-slot="alert-dialog-content" className="campus-app ui-dialog" {...props}>
-      <div className="dialog-body">{children}</div>
+      {children}
     </AlertDialogPrimitive.Content>
   </AlertDialogPrimitive.Portal>;
 }
 export function AlertDialogHeader(props: ComponentProps<'div'>) {
-  return <div data-slot="alert-dialog-header" {...props} />;
+  return <div data-slot="alert-dialog-header" className="dialog-header" {...props} />;
 }
 export function AlertDialogFooter(props: ComponentProps<'div'>) {
-  return <div data-slot="alert-dialog-footer" {...props} />;
+  return <div data-slot="alert-dialog-footer" className="dialog-footer" {...props} />;
 }
 export function AlertDialogAction(props: ComponentProps<typeof AlertDialogPrimitive.Action>) {
   return <Button asChild><AlertDialogPrimitive.Action data-slot="alert-dialog-action" {...props} /></Button>;

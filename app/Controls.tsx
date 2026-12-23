@@ -1,7 +1,8 @@
-import {createContext, useEffect, useRef, type ComponentPropsWithoutRef, type ReactNode} from 'react';
+import {cloneElement, createContext, useEffect, useId, useRef, useState, type ComponentPropsWithoutRef, type ReactElement, type ReactNode} from 'react';
 import {Icon} from './icons';
 import {MAX_PLAYERS, type Rules} from './simulation';
 import {number} from './analysis';
+import {NativeResultsDrawer} from './ResultsDrawer';
 
 // The uploaded app only has React. The local preview supplies the shadcn controls.
 export const buttonStyles = {
@@ -58,27 +59,87 @@ function CountSelect({kind,value,disabled,onChange}: CountProps) {
 
 export type DialogProps = {
   title: string; onClose: () => void; children: ReactNode;
+  drawer?: boolean;
   confirm?: {label:string; action:()=>void};
 };
-function Dialog({title, onClose, children, confirm}: DialogProps) {
+function Dialog({title, onClose, children, confirm, drawer}: DialogProps) {
   const ref = useRef<HTMLDialogElement>(null);
+  const heading = useRef<HTMLHeadingElement>(null);
+  const titleId = useId();
+  const dragStart = useRef<number|null>(null);
+  const closeTimer = useRef<number>();
+  const [closing,setClosing] = useState(false);
   useEffect(() => {
     const dialog = ref.current!;
     dialog.showModal();
-    return () => dialog.close();
-  }, []);
-  return <dialog aria-labelledby="dialog-title" role={confirm ? 'alertdialog' : 'dialog'} ref={ref} onCancel={onClose}
-    onClick={event => { if (event.target === ref.current) onClose(); }}>
-    <div className="dialog-body">
-      <header><h2 id="dialog-title">{title}</h2>
-        <Button variant="ghost" size="icon" aria-label="Close" onClick={onClose}><Icon name="cancel-01" /></Button>
-      </header>
-      {children}
-      {confirm && <>
-        <Button variant="outline" onClick={onClose}>Cancel</Button>
-        <Button onClick={confirm.action}>{confirm.label}</Button>
-      </>}
-    </div>
+    if (!confirm) heading.current?.focus({preventScroll:true});
+    const parent = drawer ? dialog.closest<HTMLElement>('.native-drawer') : null;
+    const measure = () => {
+      if (parent) parent.style.setProperty('--drawer-stack-offset',`${parent.offsetHeight-dialog.offsetHeight}px`);
+    };
+    const observer = parent ? new ResizeObserver(measure) : null;
+    if (parent) {
+      measure();
+      observer?.observe(parent);
+      observer?.observe(dialog);
+    }
+    return () => {
+      window.clearTimeout(closeTimer.current);
+      observer?.disconnect();
+      dialog.close();
+      parent?.style.removeProperty('--drawer-stack-offset');
+      parent?.style.removeProperty('--drawer-stack-progress');
+    };
+  }, [drawer]);
+  function dismiss() {
+    if (closeTimer.current !== undefined) return;
+    if (window.matchMedia('(prefers-reduced-motion: reduce)').matches) return onClose();
+    setClosing(true);
+    closeTimer.current = window.setTimeout(onClose,drawer ? 360 : 200);
+  }
+  function endDrag(dismissed: boolean) {
+    const dialog = ref.current!;
+    dragStart.current = null;
+    delete dialog.dataset.dragging;
+    if (!dismissed) dialog.style.removeProperty('--drawer-drag-y');
+    dialog.closest<HTMLElement>('.native-drawer')?.style.removeProperty('--drawer-stack-progress');
+    if (dismissed) dismiss();
+  }
+  const header = <header className="dialog-header"><h2 id={titleId} ref={heading} tabIndex={-1}>{title}</h2>
+    {!confirm && <Button variant="ghost" size="icon" aria-label="Close" onClick={dismiss}><Icon name="cancel-01" /></Button>}
+  </header>;
+  return <dialog aria-labelledby={titleId} role={confirm ? 'alertdialog' : 'dialog'} ref={ref}
+    onCancel={event => {event.preventDefault(); dismiss();}} data-closing={closing || undefined}
+    className={drawer ? 'nested-detail-drawer' : undefined}
+    onKeyDown={drawer ? event => {if (event.key === 'Escape') event.stopPropagation();} : undefined}
+    onClick={event => {
+      if (confirm || event.target !== ref.current) return;
+      const bounds = event.currentTarget.getBoundingClientRect();
+      if (event.clientX < bounds.left || event.clientX > bounds.right || event.clientY < bounds.top || event.clientY > bounds.bottom) dismiss();
+    }}>
+    {drawer && <div className="nested-detail-header">
+      <div className="drawer-grip" aria-hidden="true" onPointerDown={event => {
+        if (closing || event.button !== 0) return;
+        dragStart.current = event.clientY;
+        event.currentTarget.setPointerCapture(event.pointerId);
+        ref.current!.dataset.dragging = '';
+      }} onPointerMove={event => {
+        if (dragStart.current === null) return;
+        const dialog = ref.current!;
+        const distance = Math.max(0,event.clientY-dragStart.current);
+        dialog.style.setProperty('--drawer-drag-y',`${distance}px`);
+        dialog.closest<HTMLElement>('.native-drawer')?.style.setProperty('--drawer-stack-progress',String(Math.max(0,1-distance/dialog.offsetHeight)));
+      }} onPointerUp={event => {
+        if (dragStart.current !== null) endDrag(event.clientY-dragStart.current > 64);
+      }} onPointerCancel={() => endDrag(false)}><span /></div>
+      {header}
+    </div>}
+    {!drawer && header}
+    <div className={drawer ? 'dialog-scroll nested-detail-body' : 'dialog-scroll'}><div className="dialog-body">{children}</div></div>
+    {confirm && <div className="dialog-footer">
+      <Button variant="outline" onClick={dismiss}>Cancel</Button>
+      <Button onClick={confirm.action}>{confirm.label}</Button>
+    </div>}
   </dialog>;
 }
 
@@ -123,8 +184,14 @@ function Badge({children}: {children:ReactNode}) {
   return <span data-slot="badge">{children}</span>;
 }
 
+export type TooltipProps = {text:string; children:ReactElement<{title?:string}>};
+function NativeTooltip({text,children}: TooltipProps) {
+  return cloneElement(children,{title:text});
+}
+
 export const Controls = createContext({
-  Button, Toggle, ToggleGroup, Dialog, SettingsFields, CountSelect, More, Progress, Badge,
+  Button, Toggle, ToggleGroup, Dialog, SettingsFields, CountSelect, More, Progress, Badge, Tooltip:NativeTooltip,
+  ResultsDrawer:NativeResultsDrawer,
   runningIcon:<Icon name="cancel-01" data-icon="inline-start" />,
 });
 
