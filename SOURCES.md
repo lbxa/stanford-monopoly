@@ -36,7 +36,7 @@ The local preview uses [Three.js](https://github.com/mrdoob/three.js/blob/dev/LI
 and [D3 easing](https://github.com/d3/d3-ease/blob/main/LICENSE) (BSD-3-Clause).
 The interactive controls adapt [shadcn/ui](https://ui.shadcn.com/docs/components)
 ([MIT](dev/components/ui/LICENSE.md)) with [Radix UI](https://www.radix-ui.com/)
-(MIT).
+(MIT) and [Base UI](https://base-ui.com/) (MIT).
 The course folder uses the supplied React environment and its own styles.
 
 ## Sound effects

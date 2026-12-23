@@ -1,282 +1,120 @@
 # Stanford Monopoly Simulator
 
-[Open the simulator](https://lbxa.github.io/stanford-monopoly/) · [Watch the demo](video/stanford.mp4)
+**Which properties would you buy after seeing four million Monopoly rolls?**
 
-Which squares get the most visits? Choose one to six players beside the game
-count and select **Run simulation**. The default is four. Each player gets
-100 rolls per game, including rolls spent waiting in Study Hall. That gives
-400 rolls per game with four players.
+I built this as a final project for [Stanford PAI (Probability for Artificial Intelligence)](https://pai.stanford.edu/), a free online course. I wanted to explore landing probabilities, conditional probability and expected value on a board set around Stanford's campus.
 
-The chart and heatmap count every player's landings. **Properties** ranks
-stops by the share of rolls from Player 1's opponents, expected rent
-per game (**Rent EV**) or expected rent less price (**Net cash**). In solo mode the single player's path estimates
-how an opponent would move.
+**[Try the live simulator](https://lbxa.github.io/stanford-monopoly/)** · [Watch the one-minute demo](video/stanford.mp4) · [Read the probability model](MODEL.md)
 
-Select a square to see its share, visits, rank and most likely destinations.
-Choose **Next roll** to see where that same player went next.
-Purchasable squares also show expected base rent per game, net cash after
-the purchase price and estimated payback rolls. The development comparison
-uses complete color groups, equal building levels and the classic deed
-prices and rents. Each scenario assumes ownership for the entire game.
-**Replay last game** shows the last simulated game in turn order. The player
-number and color match the moving token. Eligible doubles give the same
-player another roll. Players who reach 100 rolls sit out the rest of the game.
+[![Stanford PAI Monopoly Simulator, featuring a 3D miniature of Stanford's campus on a board floating in San Francisco Bay](public/stanford.webp)](https://lbxa.github.io/stanford-monopoly/)
 
-Use the **Sound effects** speaker beside the expand button to hear dice,
-token taps, cards and a short tune when a run finishes. It works in full view
-and on the offline course site. Click again to mute. Each page load starts
-silent. Opening Help or Settings pauses replay until you close the dialog.
+The simulator opens with the results of **10,000 games and 4,000,000 rolls**. Run your own experiments with up to two million games, compare investments, and explore all 40 illustrated squares. The calculations run in your browser.
 
-## Explore the board
+## What did the simulation find?
 
-Select **3D** to watch San Francisco Bay rush in from the edges. A single
-wave breaks against all four sides of the board as the camera tilts into
-place. The animation takes 0.95 seconds once the scene loads.
-Select **2D** to drain the bay and return overhead
-in 0.85 seconds. You can reverse the motion halfway and keep your camera
-angle. Drag to orbit, use the arrow keys to rotate or tilt,
-and press Home to reset. With reduced motion enabled, the water stays
-still and the view changes immediately.
+In the opening run, four players each roll 100 times per game using the classic movement rules and seed 1891.
 
-In 3D, toggle **Heatmap** to raise or lower columns on the same board.
-The camera stays put and pawns ride their squares. D3 scales each column to
-the share of simulated rolls that ended there. Twice the share means twice
-the height. Select a column
-by its top or side. Use **View from above** or press End on the board to
-see squares behind taller neighbors. The 2D heatmap uses the same colors.
-The settings button beside the game count lets you repeat a seed or change
-movement rules. In the floating header, the book opens **How it works** and
-the download arrow exports counts, percentages and parameters as a CSV.
-The results scroll beside the board on desktop and appear below it on phones.
-Slide across the chart to compare squares or tab to it and use the arrow
-keys. Home and End move to the first and last square. Enter opens the card.
+| Question | Result |
+| --- | --- |
+| Most visited square, including waiting rolls | Study Hall — 11.46% of all rolls |
+| Most visited purchasable property among opponents | Main Quad — 89,288 visits (2.98% of opponent rolls) |
+| Highest expected base rent per game | Stanford Mall — $367.97 |
+| Highest expected cash after paying the deed price | Lake Lagunita — $73.30 |
 
-Select any square to open its [illustrated campus card](assets/campus-cards.md).
-The card shows the square's share of all rolls. The four destinations below
-it show where the same player landed on their next roll. Choose **Next roll**
-to see every destination observed from that square, sorted by frequency.
-Select a destination to open its card. The final roll for each player in
-each game has no next roll, so it stays out of these percentages.
+I also calculated what happens on the roll that releases a player from Study Hall. Memorial Church and Hoover Tower are equally likely destinations, each with a probability of approximately 14.74%. The [probability model](MODEL.md) includes the calculation.
 
-Prices, building costs and rents follow classic U.S. Monopoly by square.
-Development is an up-front investment scenario over the simulated movement.
-See [the probability model](MODEL.md) and
-[sources](SOURCES.md). Leave **How it works → Locked test set** closed
-until the student's final check.
+These are estimates from simulated games. The property investment comparisons assume ownership from the start of the game and isolate rent collection from the other financial decisions that determine who wins Monopoly.
+
+## Explore the simulator
+
+- **3D campus or overhead board.** Explore a miniature Stanford, orbit the camera, and watch San Francisco Bay fill or drain as you switch views.
+- **Landing heatmaps.** See the probability of ending a roll on each square. In 3D, column height represents the probability on the same scale across runs.
+- **Conditional probability.** Open any square and choose **Next roll** to see the distribution of possible destinations from that square.
+- **Property strategy.** Rank properties by opponent visits, expected rent (**Rent EV**), or expected net cash after the purchase price. Open investment details to compare building levels, shuttle ownership and utility bonuses.
+- **Run your own experiments.** Choose one to six players and up to two million games. Change the movement rules or random seed in simulation settings, replay the last game, or export the results as CSV.
+
+On mobile, square cards and their investment details open in drawers over the board. The 3D scene respects the device's reduced-motion preference, and a 2D fallback is available. Sound effects are optional.
+
+## How the probability model works
+
+Every game starts at Palm Drive. Each player receives 100 rolls of two independent, fair six-sided dice. The simulator counts the position where a roll ends, including rolls spent waiting in Study Hall. The three movement modes are **Classic movement**, **Quick release** and **Dice only**.
+
+Landing probability is estimated by dividing a square's visits by the total rolls. Next-roll probability follows the same player from their current square to their next stop, excluding the final roll of each game.
+
+From Player 1's perspective, the investment model estimates the following quantities.
+
+- Expected rent per game equals the expected number of opponent visits multiplied by rent per visit. Utilities use the actual simulated dice totals.
+- Net cash is expected rent minus the up-front purchase price and, for developed sets, the building costs.
+- Payback rolls estimate how many opponent rolls are needed to recover the purchase price at the average rent rate.
+
+For houses and hotels, the model compares complete color groups at equal development levels. Purchases during play, resale, trades, mortgages and bankruptcy are outside the model. The seeded simulations are reproducible, and all movement data is generated by the simulator locally.
+
+See [MODEL.md](MODEL.md) for the full rules, assumptions and probability calculations, and [SOURCES.md](SOURCES.md) for the deed values, artwork and other credits.
+
+## Built with
+
+- **Rust and WebAssembly** for the simulation engine, with a matching TypeScript implementation for the offline course version.
+- **React and Vite** for the interface, with **Three.js** for the 3D board and Bay water rendering.
+- **D3** for probability scales, and **shadcn/ui**, **Radix UI** and **Base UI** for the standalone controls and drawers.
+
+The 3D model is built from procedural geometry. All 40 campus cards have AI-generated illustrations. The initial screen loads a saved, reproducible simulation so visitors can explore immediately.
 
 ## Run locally
 
-Use Bun, Node.js and a recent Rust toolchain with rustup. From the project root run
+Install [Bun](https://bun.sh/), [Node.js](https://nodejs.org/) and a [Rust toolchain](https://rustup.rs/), then run these commands.
 
 ```sh
+git clone https://github.com/lbxa/stanford-monopoly.git
+cd stanford-monopoly
 bash scripts/setup.sh
 bun run dev
 ```
 
-Setup installs the course dependencies, adds local preview and review tools
-with Bun's `--no-save` option, and compiles Rust to WebAssembly. It leaves
-`package.json` and `bun.lock` unchanged. Rebuild Rust changes with
-`bash scripts/build-engine.sh` and reload. Run setup again after a clean install.
+Open the URL printed by Vite. Setup installs the preview dependencies and builds the Rust engine to WebAssembly while keeping the course's dependency manifest unchanged.
 
-The local preview uses WebAssembly for simulation and D3 scales for the
-charts. It loads Three.js only when the 3D board is displayed. Phones start
-in 2D. The **course submission** is just [app/](app/). It runs offline with
-the matching TypeScript simulator, 2D board and charts. To see that version,
-open `/dev/course.html` on the local preview server. The course excludes
-direct imports of Three.js, D3 and shadcn dependencies as well as WASM files.
+The standalone app has 3D support. For the self-contained Stanford PAI submission, open `/dev/course.html` on the local server. The [app/](app/) folder contains the complete 2D simulator and the TypeScript engine, including its artwork and audio.
 
-### Web build
+### Tests and builds
 
-GitHub Pages serves `docs/` from `main`. After setup, run
-`bash scripts/build-pages.sh` and commit the rebuilt `docs/` with your
-source changes. The script compiles the simulation, sets the public URL
-and builds the full site with 3D support.
+```sh
+bun run verify
+bash scripts/verify.sh
+```
 
-Run `bunx vite build` to create the standalone site in `dist/`. Preview it
-with `bunx vite preview`. With a confirmed public address, set `SITE_URL`
-to the site's full URL ending with a slash when building. This adds the
-canonical link and the sharing image. Local builds omit those absolute URLs.
-Serve the files as static assets and return 404 for missing paths.
-Hosts that support [custom headers](https://developers.cloudflare.com/pages/configuration/headers/)
-can use [the included cache rule](public/_headers) for Vite's fingerprinted
-assets. Keep the HTML fresh so it can reference updated assets.
+The full verification script checks the course upload requirements, the Rust and TypeScript implementations, formatting, tests and the production build. It also builds the offline course app.
 
-The first screen uses [a saved simulation](app/simulated-opening.json) so
-phones can show the results without first calculating four million rolls.
-Run `bun scripts/pack-opening.ts` after changing the movement model.
-The tests reproduce the opening with both engines, down to the dice in
-the last game. Every click on **Run simulation** computes a new run locally.
+With Chrome installed and the preview server running, use the browser checks to exercise mobile and desktop layouts, 3D transitions, keyboard navigation, audio, data exports and the offline app.
 
-### Lighthouse measurements
+```sh
+bash scripts/verify.sh --browser http://127.0.0.1:5173/
+```
 
-Lighthouse 13.5.0 measured the production build on a local Vite preview
-in headless Chrome. These figures describe one run per configuration.
-Delivery speed on a public host and 3D startup time on other GPUs can vary.
+To publish the standalone site, rebuild the static GitHub Pages files.
 
-| Profile | Performance | SEO | Initial transfer | Largest contentful paint |
-| --- | --- | --- | --- | --- |
-| Mobile, before | 71 | 83 | 2,710 KiB | 10.0 s |
-| Mobile, optimized | 98 | 100 | 236 KiB | 2.3 s |
-| Desktop, before | 52 | 83 | 3,000 KiB | 3.0 s |
-| Desktop, optimized | 100 | 100 | 405 KiB | 0.7 s |
+```sh
+bash scripts/build-pages.sh
+```
 
-The optimized build scored 100 for accessibility and best practices
-on both profiles. Run `bunx lighthouse@13.5.0 http://127.0.0.1:4178/ --chrome-flags="--headless --mute-audio"`
-with the preview address printed by Vite. Add `--preset=desktop` to test
-desktop. The course host supplies its own HTML and metadata.
+GitHub Pages serves the [docs/](docs/) folder from `main`.
 
-### How the bay works
+## Repository guide
 
-The local renderer saves a mirrored view and its depth whenever the board,
-pieces or camera move. Each wave reflects a ray into that view. The shader
-uses the depth to estimate where the ray hits, then refines the estimate
-once. This keeps reflections moving without drawing the entire campus
-again for every ripple. It approximates reflections near the edge of the
-view and uses sky and water where rays miss.
-
-Waves break at different places along the board. Each burst sends droplets
-on curved paths that end in ripples or wet spots. The visual effects have
-their own random stream and leave the simulated rolls unchanged.
-
-### Sound effects
-
-The browser starts Web Audio when you turn sound on. Replay alternates
-between four recordings of dice, then plays a tap as the token lands.
-The heatmap notes rise and fall with the columns. In 3D the splash plays
-when the wave hits the rim. Reversing the transition cuts the sound short.
-
-The [selected clips](SOURCES.md#sound-effects) are included in the repo.
-To change a cut or fade, edit [the packing script](scripts/pack-sounds.ts)
-and run `bun scripts/pack-sounds.ts` with FFmpeg installed. It saves 24 kHz
-mono samples as JSON so the course version can play them offline. The
-standalone site loads the table and water sounds only when you enable audio.
-
-## UI inventory
-
-The local site uses [shadcn/ui](https://ui.shadcn.com/) with Radix Nova and
-[Hugeicons Stroke Rounded](https://hugeicons.com/icons/stroke-rounded).
-[PreviewControls](dev/PreviewControls.tsx) supplies the components to
-the same screens used by the offline build. The [component sources](dev/components/ui/)
-use the site's CSS for compact spacing, Stanford colors and 16 px labels.
-
-| Where | shadcn components |
+| Path | Contents |
 | --- | --- |
-| Player and game counts | Select, SelectTrigger, SelectValue, SelectContent, SelectGroup, SelectItem |
-| 3D or 2D view and ranking filters | ToggleGroup and ToggleGroupItem |
-| Heatmap | Toggle and Tooltip |
-| Sound effects | Button with pressed state and Tooltip |
-| Camera, zoom and overhead view | ButtonGroup, ButtonGroupSeparator, Button and Tooltip |
-| Help, export, expand, replay, run and cancel | Button, Spinner and Progress |
-| Help and simulation settings | Dialog, DialogHeader and DialogTitle |
-| Movement rules and random seed | FieldGroup, FieldSet, FieldLegend, Field, FieldLabel, FieldDescription, FieldError, RadioGroup, RadioGroupItem and Input |
-| Final run confirmation and result label | AlertDialog with Cancel and Action, Badge |
-| Rankings and square details | Collapsible and Button for rows, navigation and next-roll analysis |
-| Mobile strategy and square cards | Non-modal Drawer (Base UI), with collapsed, preview and expanded snap points |
-| Illustrated squares | [Card, CardHeader, CardTitle, CardAction and CardContent](app/Card.tsx), Badge and Button |
-| Board loading and 2D squares | Skeleton and Button |
+| [app/](app/) | Self-contained course submission, React UI, TypeScript simulator and data |
+| [engine/](engine/) | Rust simulation engine, WebAssembly build and benchmark |
+| [dev/](dev/) | Standalone 3D renderer, floating Bay scene and UI components |
+| [tests/](tests/) | Simulation, probability, engine parity and component tests |
+| [scripts/](scripts/) | Build, browser checks and asset preparation |
+| [docs/](docs/) | Production deployment on GitHub Pages |
+| [MODEL.md](MODEL.md) | Probability model, assumptions and validation |
+| [SOURCES.md](SOURCES.md) | Data, artwork, software and sound credits |
+| [AI-NOTES.md](AI-NOTES.md) | Record of my decisions and AI assistance |
 
-Three.js draws the campus, dice and raised heatmap. D3 scales the simulated
-values. The chart marks, board labels, odds readouts and campus artwork
-stay tied to the simulation. [Native controls](app/Controls.tsx) keep the
-course upload self-contained.
+## Credits
 
-The registry configuration lives in [components.json](components.json).
-Inspect registry updates with `bunx shadcn@latest add select --dry-run`
-or `--diff`. The setup script installs preview packages with `--no-save`.
+This is my independent student project for Stanford PAI. I chose the campus theme and research question, selected the investment assumptions, and directed the design. OpenAI Codex helped implement and test both simulation engines, build the interface, generate imagery, write documentation and prepare the demo. ElevenLabs narrated the video.
 
-### Icons
+The classic U.S. Monopoly rules and deed prices inform the fictional Stanford board. Stanford's wordmark is a Stanford University trademark. The original sources and their licensing information are documented in [SOURCES.md](SOURCES.md).
 
-Keep the original 24-unit SVGs in [assets/hugeicons](assets/hugeicons/)
-and record additions in [SOURCES.md](SOURCES.md#hugeicons). Run
-`bun scripts/pack-icons.ts` after changing the assets. It copies path and
-circle geometry and stroke widths into [the course data](app/hugeicons.json).
-[React](app/icons.tsx) uses the surrounding text color. The [3D board](dev/boardArt.ts)
-draws the same shapes in the square's ink color. The favicon uses the
-original pine tree SVG. Both builds work without an icon package or CDN.
-
-## Check the results
-
-* `bash scripts/verify.sh` checks the upload, Rust formatting, Clippy, Rust
-  and Bun tests, strict TypeScript and the production build.
-* With the preview running and Chrome installed, run
-  `bash scripts/verify.sh --browser http://127.0.0.1:5173/` using the URL
-  Vite printed. It checks the floating panels at eight screen widths, verifies
-  chart heights against CSV counts, runs two million games and tests the course
-  site offline in an emulated phone browser. It also checks the bay animations, camera, heatmap,
-  reduced motion and fallback when WebGL is unavailable. Run just those
-  checks with `node scripts/check-bay.mjs http://127.0.0.1:5173/`.
-  To check sound alone, run `node scripts/check-sound.mjs http://127.0.0.1:5173/`.
-  It measures the audio signal inside a muted Chrome window.
-  Screenshots go in `scratch/`.
-* `bun engine/benchmark.ts 2000000 4` times two million four-player games
-  without the browser. It checks totals for all rolls, opponent rolls and
-  consecutive rolls by the same player before printing the time.
-* [Independent review](evals/campus/tasks/landing-odds/Task.md) describes
-  how to check the simulation against the probability calculation.
-
-## Course submission guide
-
-This folder also contains the course templates. You can use them with any AI tool.
-
-**Is the final project optional?** Yes, it's optional. Finishing it adds a gold star to your certificate that links to your project, and it can also make up one missed section.
-
-## What you submit
-
-1. A thumbnail. This is one 16:9 picture of at least 640 × 360 pixels, like
-   the ones on YouTube, and every project needs one. Start from
-   `thumbnail/thumbnail-template.png`, or the `.svg` beside it.
-2. A 60-second video about your project. Plan it with
-   `video/VIDEO-SCRIPT.md`. If you're under 18, don't make a video.
-3. A PDF writeup of at most two pages, or a website. Start the writeup from
-   `writeup/WRITEUP-TEMPLATE.md`, and build a website in the `app/` folder.
-
-Read `AI-POLICY.md` before you start.
-
-## If you build with a coding agent
-
-Coding agents (Claude Code, Codex, Antigravity, OpenCode, Qwen Code, Cursor
-or Copilot) read `AGENTS.md` (or `CLAUDE.md`, `GEMINI.md` or `QWEN.md`, which
-point to it) on their own. It tells your agent the rules your website must
-follow and how to work with you. Open this folder in your tool and say what
-you want to build.
-
-## If you build in a chat app
-
-Chat apps, such as Gemini with Canvas, ChatGPT, Claude, DeepSeek or Kimi,
-don't read files from this folder. Paste the box in `PROMPT.md` into your
-first message instead.
-
-## Check your website
-
-Your website must pass the course's checks before it can be published (see
-`AGENTS.md`, "Rules the website must follow").
-
-- Run the local setup above once, then `bun run dev` to preview the site.
-- Run `bun run verify` to check the course rules and run the Bun tests.
-  They build the browser bundle in memory and check that the app renders
-  initial content. Add tests for new behavior in `tests/`.
-- You can also upload `app/` in the website part of the submit form. The form
-  checks the rules and shows your site running.
-
-### Codex
-
-Open this folder in Codex and use `/hooks` to review and trust the project
-`Stop` hook in `.codex/hooks.json`. It uses Bash, Bun and `jq`. At the end of
-each turn it runs `bun run verify`. A failure gives Codex one chance to fix
-the problem. If the checks still fail, you get a warning.
-
-## What's in here
-
-| Path | What it is |
-| --- | --- |
-| `app/` | Self-contained course website and 2D simulator. |
-| `engine/` | The Rust engine and Bun benchmark. |
-| `tests/` | Engine comparisons, independent probability checks and interface tests. |
-| `AGENTS.md` | Instructions for your AI agent. |
-| `PROMPT.md` | The same rules, to paste into a chat app. |
-| `AI-POLICY.md` | The AI policy for your project. |
-| `AI-NOTES.md` | A running list of what your AI did and what you did. |
-| `SOURCES.md` | Where every dataset came from, and its license. |
-| `tools/check.mjs` | Checks your website against the rules. |
-| `writeup/`, `thumbnail/`, `video/` | Templates for the other things you submit. |
-| `package.json`, `index.html`, `dev/`, `vite.config.js` | For the local preview only. |
+Feedback and bug reports are welcome through [GitHub Issues](https://github.com/lbxa/stanford-monopoly/issues).

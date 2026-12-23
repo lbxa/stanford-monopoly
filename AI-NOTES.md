@@ -70,3 +70,6 @@
 - I asked to publish the updated simulator. Codex verified the production
   and offline builds, including browser, sound and 3D checks, and rebuilt
   the GitHub Pages files.
+- I asked Codex to prepare the repository for public sharing. Codex rewrote
+  the README around Stanford PAI, the live demo, opening-run findings, local
+  setup instructions and project credits.
